@@ -178,6 +178,8 @@ const BRANDS: Brand[] = [
           { href: "/pranajiva/subscribers", label: "Email sign-ups", icon: "message" },
           /* pranajiva.in/tracker usage. Counts only — the health data is encrypted and private. */
           { href: "/pranajiva/tracker", label: "Ritu tracker", icon: "heart" },
+          /* Comment-to-DM campaigns on @pranajiva.in. The backend does the sending; this is the switchboard. */
+          { href: "/pranajiva/instagram", label: "Instagram", icon: "message" },
         ],
       },
       {

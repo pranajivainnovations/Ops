@@ -1,0 +1,37 @@
+import { SectionHeader } from "../_components/section"
+import { instagramReady, loadAccount, loadCounts } from "@/lib/pranajiva/instagram"
+
+import { Tabs } from "./_ui"
+
+export const dynamic = "force-dynamic"
+
+/**
+ * Instagram automation for @pranajiva.in.
+ *
+ * How it works: Meta posts every comment to the backend (api.pranajiva.in/hooks/meta, signed
+ * with the app secret). The backend stores it in the `meta` schema, fires keyword campaigns at once, asks
+ * Claude to read everything else, and sends DMs and replies itself with tokens only it can open.
+ * These screens read the results from the database and ask the backend for every change.
+ */
+export default async function InstagramLayout({ children }: { children: React.ReactNode }) {
+  let inbox = 0
+  let unread = 0
+  if (await instagramReady()) {
+    const account = await loadAccount()
+    if (account) {
+      const c = await loadCounts(account.id)
+      inbox = c.approval + c.human
+      unread = c.unread
+    }
+  }
+  return (
+    <div>
+      <SectionHeader
+        title="Instagram"
+        description="Comment campaigns, every comment and DM on @pranajiva.in in one place, and AI replies in the brand's voice with a person in control."
+      />
+      <Tabs inbox={inbox} unread={unread} />
+      {children}
+    </div>
+  )
+}
