@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { SectionHeader } from "../_components/section"
 import { instagramReady, loadAccount, loadCounts } from "@/lib/pranajiva/instagram"
 
@@ -29,6 +31,11 @@ export default async function InstagramLayout({ children }: { children: React.Re
       <SectionHeader
         title="Instagram"
         description="Comment campaigns, every comment and DM on @pranajiva.in in one place, and AI replies in the brand's voice with a person in control."
+        action={
+          <Link href="/help/instagram" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300">
+            How to use
+          </Link>
+        }
       />
       <Tabs inbox={inbox} unread={unread} />
       {children}
