@@ -230,9 +230,16 @@ export function TryComment({ accountId }: { accountId: string }) {
           <p className="text-slate-600">{out.reading.reason}</p>
           {out.keywordCampaign && <p className="text-emerald-700">Keyword campaign “{out.keywordCampaign}” would fire first.</p>}
           {!out.keywordCampaign && out.intentCampaign && <p className="text-emerald-700">The AI would send campaign “{out.intentCampaign}”.</p>}
+          {!out.keywordCampaign && !out.intentCampaign && (
+            <p className="text-amber-800">
+              No live campaign matched, so nothing would be sent automatically. If this comment asks for a freebie, check that its
+              campaign is <strong>active</strong> on the Campaigns tab.
+            </p>
+          )}
           {out.reading.reply && (
             <p>
-              <span className="text-slate-500">Draft reply:</span> <span className="text-slate-900">{out.reading.reply}</span>
+              <span className="text-slate-500">{out.keywordCampaign || out.intentCampaign ? "AI draft (not used — the campaign sends its own DM and reply):" : "Draft reply:"}</span>{" "}
+              <span className="text-slate-900">{out.reading.reply}</span>
             </p>
           )}
         </div>

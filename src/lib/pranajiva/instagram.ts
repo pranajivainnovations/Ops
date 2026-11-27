@@ -47,6 +47,8 @@ export interface IgCampaign {
   mediaIds: string[] | null
   dmTemplates: string[]
   replyTemplates: string[]
+  /** Public replies for comments too old for a DM: invite them to message the keyword. */
+  lateTemplates: string[]
   hideAfter: boolean
   linkUrl: string | null
   resourceName: string | null
@@ -203,6 +205,7 @@ function mapCampaign(r: any): IgCampaign {
     mediaIds: r.media_ids,
     dmTemplates: actions.dm ?? [],
     replyTemplates: actions.reply ?? [],
+    lateTemplates: actions.late ?? [],
     hideAfter: "hide" in actions,
     linkUrl: r.link_url,
     resourceName: r.resource_name,

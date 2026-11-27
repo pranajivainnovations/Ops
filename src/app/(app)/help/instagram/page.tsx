@@ -168,6 +168,47 @@ Bhej diya! DM check kijiye 🌿`}</Code>
         </Callout>
       </Section>
 
+      <Section title="A reel that already has lots of “calendar” comments">
+        <p>
+          Campaigns answer new comments the moment they arrive. For the comments that were already there before the campaign
+          went live, use <strong>Answer earlier comments</strong> at the bottom of the campaign’s page.
+        </p>
+        <Steps
+          items={[
+            <>Create the campaign and make it <strong>Active</strong> (keywords, DM with the link, several public replies).</>,
+            <>
+              Fill in <strong>Public reply for comments older than 7 days</strong>, e.g.{" "}
+              <em>“Thank you 🌿 Send us the word CALENDAR in a DM and we’ll share it right away”</em>. Write 2–3 versions.
+            </>,
+            <>
+              Under <strong>Answer earlier comments</strong>, pick the reel and press <strong>Preview</strong>. It shows how
+              many comments asked, how many are within 7 days, how many were already answered, and a few real examples.
+            </>,
+            <>
+              Press <strong>Start answering</strong>. Replies go out one at a time, 15–45 seconds apart, and each appears in the
+              campaign’s Activity log as it is sent.
+            </>,
+          ]}
+        />
+        <Table
+          head={["The earlier comment", "What happens"]}
+          rows={[
+            ["Asked within the last 7 days", "DM with the link, plus a public reply (a different version each time)."],
+            ["Asked more than 7 days ago", "Instagram allows no DM any more. The public reply invites them to DM the keyword; when they do, the campaign sends the link in that chat automatically."],
+            ["Asked in their own words (“mujhe bhi”, “link?”)", "The AI reads it and treats it as a request, if “Let the AI read…” is ticked."],
+            ["Asked, but also a health question or complaint", "Goes to Needs a person. Nothing automatic."],
+            ["Same person, several comments", "Answered once."],
+            ["Already answered (by a person or the campaign)", "Left alone. Running catch-up twice sends nothing twice."],
+          ]}
+        />
+        <Callout tone="info" title="Looking human">
+          Every reply is picked at random from the versions you wrote (“Sent! Check your DMs 🌿”, “Awesome, check the DM we
+          just sent 🌾”, “Bhej diya! DM check kijiye”…), and {"{username}"} adds their name. Write at least four versions
+          for a big reel. The daily DM limit still applies: if the reel has more requests than the limit, catch-up stops
+          there and says so. Run it again the next day for the rest.
+        </Callout>
+      </Section>
+
       <Section title="Choosing the trigger">
         <Table
           head={["Trigger", "Fires when", "Example with keyword CALENDAR"]}

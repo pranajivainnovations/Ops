@@ -26,7 +26,19 @@ export const CALENDAR_DEFAULTS: CampaignDraft = {
     "Namaste {username} 🌿\n\nHere is your {resource}: a month-by-month guide to what to eat, what to pair, and the traditional parhez for each month.\n\nDownload: {link}\n\nSave it, and share it with whoever cooks at home.",
     "Hi {username} 🌿 Thank you for asking!\n\nYour {resource} is here: {link}\n\nOne page per month: what suits the season, good food pairings, and the traditional don'ts.",
   ],
-  replyTemplates: ["Sent! Check your DMs 🌿", "Done, the calendar is in your DMs 📩", "Check your inbox {username} 🌿", "Bhej diya! DM check kijiye 🌿"],
+  replyTemplates: [
+    "Sent! Check your DMs 🌿",
+    "Done, the calendar is in your DMs 📩",
+    "Check your inbox {username} 🌿",
+    "Bhej diya! DM check kijiye 🌿",
+    "Thank you for asking 🙏 It's in your DMs now",
+    "Awesome, check the DM we just sent 🌾",
+  ],
+  lateTemplates: [
+    "Thank you {username} 🌿 Send us the word CALENDAR in a DM and we'll share it right away",
+    "Hi {username}! DM us CALENDAR and the calendar comes straight to you 📩",
+    "Bas humein DM mein CALENDAR likh dijiye, turant bhej denge 🌾",
+  ],
   hideAfter: false,
   linkUrl: "https://pranajiva.in/downloads/ritucharya-2027.pdf?utm_source=instagram&utm_medium=dm&utm_campaign=aahar-calendar-2027",
   resourceName: "PranaJiva 2027 Aahar Calendar",
@@ -43,6 +55,7 @@ export const BLANK: CampaignDraft = {
   triggers: [{ kind: "keyword", matchMode: "word", keywords: [], intent: null }],
   dmTemplates: [""],
   replyTemplates: [""],
+  lateTemplates: [],
   linkUrl: "",
   resourceName: "",
 }

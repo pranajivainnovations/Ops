@@ -133,6 +133,7 @@ export interface CampaignInput {
   respondWith: "dm" | "reply" | "both"
   dmTemplates: string[]
   replyTemplates: string[]
+  lateReplyTemplates: string[]
   hideAfter: boolean
   linkUrl: string
   resourceName: string
@@ -153,6 +154,26 @@ export async function saveCampaign(input: CampaignInput): Promise<Result & { id?
 export async function setCampaignStatus(campaignId: string, status: "active" | "paused" | "archived"): Promise<Result> {
   const { error } = await ig({ action: "campaign_status", campaignId, status })
   return done(error)
+}
+
+export interface CatchUpSummary {
+  fetched: number
+  matched: number
+  matchedRecent: number
+  matchedOld: number
+  oldWithoutDm: number
+  alreadyAnswered: number
+  forAi: number
+  examples: { username: string | null; text: string; daysAgo: number }[]
+  running: boolean
+}
+
+/** Earlier comments on one post, checked against a campaign: preview (start false) or do it. */
+export async function catchUpComments(input: { campaignId: string; mediaId: string; start: boolean; useAi: boolean }): Promise<{ error?: string; summary?: CatchUpSummary }> {
+  const { data, error } = await ig<{ summary: CatchUpSummary }>({ action: "campaign_catchup", ...input })
+  if (error) return { error }
+  if (input.start) revalidatePath(ROOT, "layout")
+  return { summary: data?.summary }
 }
 
 export async function duplicateCampaign(campaignId: string): Promise<Result & { id?: string }> {

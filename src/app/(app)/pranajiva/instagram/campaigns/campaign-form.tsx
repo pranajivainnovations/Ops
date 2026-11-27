@@ -119,6 +119,7 @@ export function CampaignForm({
         respondWith: respond,
         dmTemplates: respond === "reply" ? [] : d.dmTemplates.filter((t) => t.trim()),
         replyTemplates: respond === "dm" ? [] : d.replyTemplates.filter((t) => t.trim()),
+        lateReplyTemplates: respond === "reply" ? [] : (d.lateTemplates ?? []).filter((t) => t.trim()),
         hideAfter: d.hideAfter,
         linkUrl: d.linkUrl ?? "",
         resourceName: d.resourceName ?? "",
@@ -330,6 +331,17 @@ export function CampaignForm({
             max={15}
             maxLen={300}
             help="No links here — Instagram treats them as spam. Several versions, so 200 replies do not look like a bot."
+          />
+        )}
+        {respond !== "reply" && (
+          <TemplateList
+            title="Public reply for comments older than 7 days (optional)"
+            items={d.lateTemplates?.length ? d.lateTemplates : [""]}
+            setItems={(v) => set("lateTemplates", v)}
+            rows={2}
+            max={15}
+            maxLen={300}
+            help="Instagram allows a DM only within 7 days of the comment. For older ones this reply asks them to DM us the keyword, and the campaign answers that DM with the link. Leave empty to skip older comments."
           />
         )}
       </section>

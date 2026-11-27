@@ -8,6 +8,7 @@ import { gate } from "../../_gate"
 import { STEP_LABEL, when } from "../../_format"
 import { CampaignForm } from "../campaign-form"
 import { CampaignControls } from "../controls"
+import { CatchUp } from "./catch-up"
 
 export const dynamic = "force-dynamic"
 
@@ -34,6 +35,17 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
         <CampaignControls id={c.id} name={c.name} status={c.status} />
       </div>
       <CampaignForm key={updatedAt} accountId={g.account.id} initial={draft} media={media} />
+
+      {!c.triggers.some((t) => t.kind === "any_comment") && (
+        <CatchUp
+          key={`catchup-${updatedAt}`}
+          campaignId={c.id}
+          active={c.status === "active"}
+          hasLateReply={c.lateTemplates.length > 0}
+          media={media}
+          defaultMediaId={c.mediaIds?.length === 1 ? c.mediaIds[0] : null}
+        />
+      )}
 
       <section className="max-w-4xl pt-4">
         <h2 className="text-sm font-bold text-slate-900">Activity</h2>
