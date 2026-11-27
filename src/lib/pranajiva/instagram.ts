@@ -288,6 +288,21 @@ export const INBOX_VIEWS = {
 } as const
 export type InboxView = keyof typeof INBOX_VIEWS
 
+/** How many comments sit in each inbox view, for the counts on the view chips. */
+export async function loadInboxViewCounts(accountId: string): Promise<Record<InboxView, number>> {
+  const { rows } = await getDbPool().query(
+    `SELECT status, COUNT(*)::int AS n FROM meta.comments WHERE account_id = $1 GROUP BY status`,
+    [accountId]
+  )
+  const by = new Map<string, number>(rows.map((r) => [r.status, r.n]))
+  const out = {} as Record<InboxView, number>
+  for (const k of Object.keys(INBOX_VIEWS) as InboxView[]) {
+    const st = INBOX_VIEWS[k].statuses as readonly string[] | null
+    out[k] = st ? st.reduce((a, s) => a + (by.get(s) ?? 0), 0) : [...by.values()].reduce((a, b) => a + b, 0)
+  }
+  return out
+}
+
 export async function loadInbox(accountId: string, view: InboxView, limit = 60): Promise<IgComment[]> {
   const statuses = INBOX_VIEWS[view].statuses
   const { rows } = await getDbPool().query(

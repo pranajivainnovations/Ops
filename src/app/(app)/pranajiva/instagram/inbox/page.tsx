@@ -1,7 +1,7 @@
 import Link from "next/link"
 
 import { EmptyRow } from "../../_components/section"
-import { INBOX_VIEWS, loadInbox, loadTemplates, loadUnreadByAi, type InboxView } from "@/lib/pranajiva/instagram"
+import { INBOX_VIEWS, loadInbox, loadInboxViewCounts, loadTemplates, loadUnreadByAi, type InboxView } from "@/lib/pranajiva/instagram"
 
 import { gate } from "../_gate"
 import { CommentCard } from "./comment-card"
@@ -19,10 +19,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   if ("screen" in g) return g.screen
   const { view: raw } = await searchParams
   const view: InboxView = raw && raw in INBOX_VIEWS ? (raw as InboxView) : "attention"
-  const [comments, templates, unreadByAi] = await Promise.all([
+  const [comments, templates, unreadByAi, counts] = await Promise.all([
     loadInbox(g.account.id, view),
     loadTemplates(g.account.workspace),
     loadUnreadByAi(g.account.id),
+    loadInboxViewCounts(g.account.id),
   ])
 
   return (
@@ -37,6 +38,19 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             }`}
           >
             {INBOX_VIEWS[k].label}
+            {counts[k] > 0 && (
+              <span
+                className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                  k === view
+                    ? "bg-white/20 text-white"
+                    : k === "attention" || k === "approval"
+                    ? "bg-rose-500 text-white"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {counts[k].toLocaleString("en-IN")}
+              </span>
+            )}
           </Link>
         ))}
       </nav>

@@ -22,7 +22,8 @@ export default async function InstagramLayout({ children }: { children: React.Re
     const account = await loadAccount()
     if (account) {
       const c = await loadCounts(account.id)
-      inbox = c.approval + c.human
+      // Same comments as the "Needs a person" and "Awaiting approval" views, so the badge adds up to their counts.
+      inbox = c.approval + c.human + c.fresh
       unread = c.unread
     }
   }
