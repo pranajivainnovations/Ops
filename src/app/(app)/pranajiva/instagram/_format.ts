@@ -119,4 +119,7 @@ export const STEP_LABEL: Record<string, string> = {
   campaign_duplicated: "Duplicated",
   catchup_started: "Catch-up started",
   catchup_done: "Catch-up queued",
+  access_check: "API access checked",
+  insights_sync: "Numbers refreshed",
+  content_ideas: "Content ideas prepared",
 }

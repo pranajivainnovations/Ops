@@ -242,3 +242,69 @@ export async function archiveTemplate(templateId: string): Promise<Result> {
   const { error } = await ig({ action: "template_archive", workspace: "pranajiva", templateId })
   return done(error, "Removed.")
 }
+
+/* ── Insights and competitors ──────────────────────────────────────────────────────────────── */
+
+const INSIGHTS = `${ROOT}/insights`
+const COMPETITORS = `${ROOT}/competitors`
+
+/** Asks Meta, with the stored token, for every kind of data Insights uses; records what came back. */
+export async function accessCheck(accountId: string, testHandle?: string): Promise<Result> {
+  const { data, error } = await ig<{ report: { checks: Array<{ ok: boolean }> } }>({ action: "access_check", accountId, testHandle })
+  if (error) return { error }
+  revalidatePath(INSIGHTS)
+  const checks = data?.report.checks ?? []
+  return { ok: `${checks.filter((c) => c.ok).length} of ${checks.length} checks passed.` }
+}
+
+export async function refreshInsights(accountId: string): Promise<Result> {
+  const { data, error } = await ig<{ result: { posts: number; postsFailed: number; problems: string[] } }>({ action: "insights_sync", accountId })
+  if (error) return { error }
+  revalidatePath(INSIGHTS)
+  revalidatePath(COMPETITORS)
+  const r = data?.result
+  return {
+    ok: `Loaded numbers for ${r?.posts ?? 0} posts${r?.postsFailed ? ` (${r.postsFailed} without numbers)` : ""}.${
+      r?.problems.length ? ` Notes: ${r.problems.join(" · ")}` : ""
+    }`,
+  }
+}
+
+export async function startIdeas(accountId: string): Promise<Result> {
+  const { error } = await ig({ action: "ideas_start", accountId })
+  if (error) return { error }
+  revalidatePath(INSIGHTS)
+  return { ok: "Preparing ideas — this takes two or three minutes. Refresh the page to see them." }
+}
+
+/** One handle or a pasted list (new lines, commas or spaces); each is read from Instagram in turn. */
+export async function addCompetitor(accountId: string, username: string, note: string): Promise<Result> {
+  const handles = [...new Set(username.split(/[\s,]+/).map((h) => h.trim()).filter(Boolean))].slice(0, 30)
+  if (!handles.length) return { error: "Enter at least one handle." }
+  const added: string[] = []
+  const failed: string[] = []
+  for (const h of handles) {
+    const { data, error } = await ig<{ competitor: { username: string; posts: number } }>({ action: "competitor_add", accountId, username: h, note })
+    if (error) failed.push(handles.length > 1 ? `${h}: ${error}` : error)
+    else added.push(`@${data?.competitor.username}`)
+  }
+  revalidatePath(COMPETITORS)
+  if (!added.length) return { error: failed.join(" · ") }
+  return {
+    ok: `Watching ${added.join(", ")}.${failed.length ? ` Not added — ${failed.join(" · ")}` : ""}`,
+  }
+}
+
+export async function removeCompetitor(accountId: string, competitorId: string): Promise<Result> {
+  const { error } = await ig({ action: "competitor_remove", accountId, competitorId })
+  if (error) return { error }
+  revalidatePath(COMPETITORS)
+  return { ok: "Removed." }
+}
+
+export async function refreshCompetitors(accountId: string): Promise<Result> {
+  const { data, error } = await ig<{ result: { ok: number; failed: number } }>({ action: "competitor_sync", accountId })
+  if (error) return { error }
+  revalidatePath(COMPETITORS)
+  return { ok: `Refreshed ${data?.result.ok ?? 0} account(s)${data?.result.failed ? `, ${data.result.failed} failed — see the row` : ""}.` }
+}

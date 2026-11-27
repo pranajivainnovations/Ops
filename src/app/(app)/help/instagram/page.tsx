@@ -50,6 +50,8 @@ export default function InstagramHandbookPage() {
             [<L key="ca" href={`${IG}/campaigns`}>Campaigns</L>, "Create, edit, pause, duplicate and archive campaigns. Each has an activity log."],
             [<L key="t" href={`${IG}/templates`}>Saved replies</L>, "Answers you give often. Insert them in Comments or Messages with one click."],
             [<L key="p" href={`${IG}/posts`}>Posts</L>, "Your posts and reels. Add a note per post so the AI understands what it is about."],
+            [<L key="i" href={`${IG}/insights`}>Insights</L>, "Your views, reach, saves, shares and watch time per reel, who follows you and when, AI ideas for the next reels, and what Meta lets us read."],
+            [<L key="co" href={`${IG}/competitors`}>Competitors</L>, "Public accounts you watch: their followers, posting rhythm, engagement and standout posts, next to ours."],
             [<L key="s" href={`${IG}/settings`}>Settings</L>, "The connection to Instagram and how the AI behaves."],
           ]}
         />
@@ -313,6 +315,37 @@ Bhej diya! DM check kijiye 🌿`}</Code>
           open, a reply box shows under the conversation; after that the screen says why you can’t reply. If they write
           again, the window opens again.
         </Callout>
+      </Section>
+
+      <Section title="Insights: what is working">
+        <p>
+          <L href={`${IG}/insights`}>Insights</L> loads your numbers from Instagram every morning at 9:20 AM (or press{" "}
+          <strong>Refresh numbers</strong>). Sort your posts by views, shares, saves or watch time. The <strong>Kept</strong>{" "}
+          column — saves plus shares for every account reached — is the best single sign that a reel will keep spreading.
+          Rows in green got at least twice your usual views.
+        </p>
+        <p>
+          <strong>What to make next</strong> asks Claude to read your comments (what people keep asking for), your best and
+          weakest posts, and the competitors’ standout posts, and suggest the next reels with a hook and a comment keyword
+          for each. Each idea’s keyword can become a DM campaign, so every request gets answered automatically.
+        </p>
+        <Callout tone="info" title="What Meta lets us read">
+          The table at the bottom of Insights asks Meta for each kind of data with our token and shows its exact answer. If
+          something says <strong>Refused</strong>, the yellow box says which permission or App Review step it needs.
+        </Callout>
+      </Section>
+
+      <Section title="Competitors">
+        <p>
+          On <L href={`${IG}/competitors`}>Competitors</L>, add up to 30 public <strong>business or creator</strong> accounts
+          by handle or profile link. Meta shares their followers and each post’s likes and comments — never their views, reach
+          or watch time — so they are compared by <strong>engagement</strong>: average likes plus comments per post, divided by
+          followers. Personal and private accounts cannot be read.
+        </p>
+        <p>
+          <strong>Standout posts</strong> are the ones that did at least twice as well as that account usually does. Use them
+          for topics, hooks and formats that this audience responds to — in our own voice, never copied.
+        </p>
       </Section>
 
       <Section title="How the AI behaves (Settings)">

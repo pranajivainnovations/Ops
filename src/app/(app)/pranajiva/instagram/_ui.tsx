@@ -36,6 +36,8 @@ const TABS = [
   { href: "/pranajiva/instagram/campaigns", label: "Campaigns" },
   { href: "/pranajiva/instagram/templates", label: "Saved replies" },
   { href: "/pranajiva/instagram/posts", label: "Posts" },
+  { href: "/pranajiva/instagram/insights", label: "Insights" },
+  { href: "/pranajiva/instagram/competitors", label: "Competitors" },
   { href: "/pranajiva/instagram/settings", label: "Settings" },
 ]
 
