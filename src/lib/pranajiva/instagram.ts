@@ -264,6 +264,16 @@ export async function loadCampaignLog(campaignId: string, limit = 40): Promise<I
   return rows.map((r) => ({ id: String(r.id), step: r.step, detail: r.detail, username: r.commenter_username, at: r.created_at.toISOString() }))
 }
 
+/** Open comments the AI could not read (bad key, outage, daily limit) — offered for a re-read. */
+export async function loadUnreadByAi(accountId: string): Promise<number> {
+  const { rows } = await getDbPool().query(
+    `SELECT COUNT(*)::int AS n FROM meta.comments
+      WHERE account_id = $1 AND ai_status IN ('failed', 'skipped') AND status IN ('new', 'needs_human', 'awaiting_approval')`,
+    [accountId]
+  )
+  return rows[0].n as number
+}
+
 export const INBOX_VIEWS = {
   attention: { label: "Needs a person", statuses: ["needs_human", "new"] },
   approval: { label: "Awaiting approval", statuses: ["awaiting_approval"] },

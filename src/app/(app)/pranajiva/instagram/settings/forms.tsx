@@ -229,7 +229,7 @@ export function TryComment({ accountId }: { accountId: string }) {
           </div>
           <p className="text-slate-600">{out.reading.reason}</p>
           {out.keywordCampaign && <p className="text-emerald-700">Keyword campaign “{out.keywordCampaign}” would fire first.</p>}
-          {!out.keywordCampaign && out.intentCampaign && <p className="text-emerald-700">Intent campaign “{out.intentCampaign}” would fire.</p>}
+          {!out.keywordCampaign && out.intentCampaign && <p className="text-emerald-700">The AI would send campaign “{out.intentCampaign}”.</p>}
           {out.reading.reply && (
             <p>
               <span className="text-slate-500">Draft reply:</span> <span className="text-slate-900">{out.reading.reply}</span>

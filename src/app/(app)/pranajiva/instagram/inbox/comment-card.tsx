@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 
 import type { IgComment, IgTemplate } from "@/lib/pranajiva/instagram"
 
-import { inboxDismiss, inboxHide, inboxRedraft, inboxSend, retryOutbox, type Result } from "../actions"
+import { inboxDismiss, inboxHide, inboxRedraft, inboxReread, inboxSend, retryOutbox, type Result } from "../actions"
 import { box, Chip, danger, ghost, Note, primary } from "../_ui"
 import { CATEGORY_LABEL, CATEGORY_TONE, SOURCE_LABEL, STATUS_LABEL, when } from "../_format"
 import { TemplatePicker } from "../templates/template-picker"
@@ -16,7 +16,7 @@ import { TemplatePicker } from "../templates/template-picker"
  * is offered only while Instagram still allows one (7 days) and only if this comment has not had
  * its one DM already.
  */
-export function CommentCard({ comment: c, templates }: { comment: IgComment; templates: IgTemplate[] }) {
+export function CommentCard({ comment: c, templates, accountId }: { comment: IgComment; templates: IgTemplate[]; accountId: string }) {
   const [text, setText] = useState(c.draft ?? "")
   const [result, setResult] = useState<Result | null>(null)
   const [pending, start] = useTransition()
@@ -27,6 +27,9 @@ export function CommentCard({ comment: c, templates }: { comment: IgComment; tem
   const dmAllowed = !hasDm && c.dmWindowOpen
   const open = ["new", "needs_human", "awaiting_approval"].includes(c.status)
   const fromDraft = Boolean(c.draft) && text.trim() === (c.draft ?? "").trim()
+  /* The AI could not read it (bad key, outage, daily limit): a plain line, the detail on hover. */
+  const unread = c.aiStatus === "failed" || c.aiStatus === "skipped"
+  const note = c.note && /^(AI reading failed|Daily AI limit)/.test(c.note) ? null : c.note
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white">
@@ -54,10 +57,15 @@ export function CommentCard({ comment: c, templates }: { comment: IgComment; tem
           </div>
           <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-800">{c.text || <span className="text-slate-400">(no text)</span>}</p>
           {c.post?.caption && <p className="mt-1 line-clamp-1 text-[11px] text-slate-400">On: {c.post.caption}</p>}
-          {(c.reason || c.note) && (
+          {(c.reason || note || unread) && (
             <p className="mt-1.5 text-[11px] text-slate-500">
               {c.reason && <span>AI: {c.reason} </span>}
-              {c.note && <span className="text-amber-700">{c.note}</span>}
+              {note && <span className="text-amber-700">{note} </span>}
+              {unread && (
+                <span className="text-slate-500" title={c.note ?? undefined}>
+                  Not read by the AI yet.
+                </span>
+              )}
             </p>
           )}
         </div>
@@ -118,9 +126,15 @@ export function CommentCard({ comment: c, templates }: { comment: IgComment; tem
               </button>
             )}
             <TemplatePicker templates={templates} onPick={(body) => setText(body)} />
-            <button type="button" disabled={pending} className={ghost} onClick={() => run(() => inboxRedraft(c.id))}>
-              {c.draft ? "New AI draft" : "Draft with AI"}
-            </button>
+            {unread ? (
+              <button type="button" disabled={pending} className={ghost} onClick={() => run(() => inboxReread(accountId, c.id))}>
+                Read with AI
+              </button>
+            ) : (
+              <button type="button" disabled={pending} className={ghost} onClick={() => run(() => inboxRedraft(c.id))}>
+                {c.draft ? "New AI draft" : "Draft with AI"}
+              </button>
+            )}
             <button type="button" disabled={pending} className={ghost} onClick={() => run(() => inboxDismiss(c.id))}>
               No reply needed
             </button>

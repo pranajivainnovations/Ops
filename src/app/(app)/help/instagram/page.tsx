@@ -172,7 +172,7 @@ Bhej diya! DM check kijiye 🌿`}</Code>
         <Table
           head={["Trigger", "Fires when", "Example with keyword CALENDAR"]}
           rows={[
-            ["Keyword · Whole word (recommended)", "The keyword appears as a word anywhere in the comment.", "“send calendar 🙏” yes · “calendars” no"],
+            ["Keyword · Whole word (recommended)", "The keyword appears as a word anywhere in the comment. Small spelling slips in keywords of 5+ letters still count.", "“send calendar 🙏” yes · “Calander”, “calender” yes · “colander” no"],
             ["Keyword · Exact", "The whole comment is the keyword (emoji and punctuation ignored).", "“Calendar!!” yes · “send calendar” no"],
             ["Keyword · Partial", "The keyword appears anywhere, even inside other words. Catches more, including some you didn’t mean.", "“mycalendar” yes · “calendars” yes"],
             ["Intent (AI)", "The AI recognises the request in any wording, Hindi, English or Hinglish. Needs AI on in Settings.", "“pdf bhejo”, “mujhe bhi chahiye”, “कैलेंडर भेजिए”"],
@@ -183,6 +183,13 @@ Bhej diya! DM check kijiye 🌿`}</Code>
           Capitals, punctuation and emoji never matter, and Hindi keywords work. Keyword and Intent can be ticked
           together: either one is enough.
         </p>
+        <Callout tone="info" title="Every live campaign works on every reel">
+          The post choice only says where the <em>keywords</em> fire on their own. The AI reads every comment on every
+          post, and it knows every live campaign. If someone writes “calendar kaise milega?” under a completely different
+          reel, the AI recognises the request and that campaign sends its DM, with the same once-per-person, daily-limit
+          and 7-day rules. A campaign you create tomorrow is known the moment it goes live; a paused one is not offered.
+          Health questions and complaints still go to a person, even when they also ask for the freebie.
+        </Callout>
         <Callout tone="warn" title="Any comment: use it sparingly">
           Instagram treats unrequested DMs as spam. An any-comment campaign therefore only runs on posts you pick, only
           answers top-level comments, sends one DM per person, and skips spam, complaints, health questions and anything
@@ -237,6 +244,12 @@ Bhej diya! DM check kijiye 🌿`}</Code>
               </>,
               <><strong>Insert saved reply…</strong> drops in one of your saved replies.</>,
               <><strong>Draft with AI</strong> / <strong>New AI draft</strong> asks for a (new) draft.</>,
+              <>
+                <strong>Read with AI</strong> appears on a comment marked “Not read by the AI yet”: the AI was off, its
+                key was wrong, or the daily limit ran out. When several are waiting, a bar at the top offers{" "}
+                <strong>Read them now</strong> for all of them. Reading sorts them, drafts replies, and sends a
+                campaign’s DM to anyone who asked for one.
+              </>,
               <><strong>No reply needed</strong> moves it to Dismissed.</>,
               <><strong>Hide</strong> hides it from everyone except its author. Reversible in the Instagram app.</>,
             ]}

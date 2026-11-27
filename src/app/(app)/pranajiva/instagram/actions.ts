@@ -184,6 +184,15 @@ export async function inboxRedraft(commentId: string): Promise<Result> {
   return done(error, "New draft ready.")
 }
 
+/** Sends comments the AI could not read back through the full reading — one, or all open ones. */
+export async function inboxReread(accountId: string, commentId?: string): Promise<Result> {
+  const { data, error } = await ig<{ count: number }>({ action: "inbox_reread", accountId, ...(commentId ? { commentId } : {}) })
+  if (error) return { error }
+  revalidatePath(ROOT, "layout")
+  const n = data?.count ?? 0
+  return { ok: n === 0 ? "Nothing left to read." : n === 1 ? "Read again." : `${n} comments read again.` }
+}
+
 export async function retryOutbox(outboxId: string): Promise<Result> {
   const { error } = await ig({ action: "queue_retry", queueId: outboxId })
   return done(error, "Queued again.")

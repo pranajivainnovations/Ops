@@ -1,10 +1,11 @@
 import Link from "next/link"
 
 import { EmptyRow } from "../../_components/section"
-import { INBOX_VIEWS, loadInbox, loadTemplates, type InboxView } from "@/lib/pranajiva/instagram"
+import { INBOX_VIEWS, loadInbox, loadTemplates, loadUnreadByAi, type InboxView } from "@/lib/pranajiva/instagram"
 
 import { gate } from "../_gate"
 import { CommentCard } from "./comment-card"
+import { RereadAll } from "./reread-all"
 
 export const dynamic = "force-dynamic"
 
@@ -18,7 +19,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   if ("screen" in g) return g.screen
   const { view: raw } = await searchParams
   const view: InboxView = raw && raw in INBOX_VIEWS ? (raw as InboxView) : "attention"
-  const [comments, templates] = await Promise.all([loadInbox(g.account.id, view), loadTemplates(g.account.workspace)])
+  const [comments, templates, unreadByAi] = await Promise.all([
+    loadInbox(g.account.id, view),
+    loadTemplates(g.account.workspace),
+    loadUnreadByAi(g.account.id),
+  ])
 
   return (
     <div className="space-y-4 p-6">
@@ -36,6 +41,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         ))}
       </nav>
 
+      {unreadByAi > 0 && <RereadAll accountId={g.account.id} count={unreadByAi} />}
+
       {comments.length === 0 ? (
         <EmptyRow>
           {view === "attention"
@@ -47,7 +54,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="space-y-3">
           {comments.map((c) => (
-            <CommentCard key={c.id} comment={c} templates={templates} />
+            <CommentCard key={c.id} comment={c} templates={templates} accountId={g.account.id} />
           ))}
         </div>
       )}

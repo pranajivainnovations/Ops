@@ -232,6 +232,10 @@ export function CampaignForm({
               </label>
             </div>
           )}
+          <p className="mt-1 text-[11px] text-slate-500">
+            This is where the keywords fire on their own. On any other post, the AI still sends this campaign when someone
+            clearly asks for it (“calendar kaise milega?” under a different reel).
+          </p>
           {postsMode === "selected" && (
             <div className="mt-3">
               {media.length === 0 ? (
