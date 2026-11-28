@@ -165,6 +165,9 @@ export default async function SiteReport({
             {label}
           </Link>
         ))}
+        <Link href={`${base}/geo`} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:border-slate-300">
+          GEO →
+        </Link>
       </nav>
 
       {view === "problems" && <Problems site={site} sev={sp.sev} cat={sp.cat} q={q} />}
