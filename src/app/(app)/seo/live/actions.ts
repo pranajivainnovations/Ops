@@ -16,15 +16,15 @@ import { CHECK_BY_ID } from "@/lib/seo/checks"
 export async function verifyCheck(formData: FormData) {
   const id = formData.get("id")
   if (typeof id !== "string" || !CHECK_BY_ID.has(id)) {
-    redirect("/seo?error=Unknown+check")
+    redirect("/seo/live?error=Unknown+check")
   }
 
-  revalidatePath("/seo")
-  redirect(`/seo?focus=${encodeURIComponent(id)}#${encodeURIComponent(id)}`)
+  revalidatePath("/seo/live")
+  redirect(`/seo/live?focus=${encodeURIComponent(id)}#${encodeURIComponent(id)}`)
 }
 
 /** Re-runs everything. Same mechanism, no focused row. */
 export async function verifyAll() {
-  revalidatePath("/seo")
-  redirect("/seo")
+  revalidatePath("/seo/live")
+  redirect("/seo/live")
 }

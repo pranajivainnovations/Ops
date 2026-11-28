@@ -1,0 +1,184 @@
+"use client"
+
+import { useRouter } from "next/navigation"
+import { useEffect, useState, useTransition } from "react"
+
+import type { SiteSettings } from "@/lib/seo/monitor"
+
+import { muteFinding, runSite, saveSite, setSiteEnabled, unmuteFinding, type Result } from "./monitor-actions"
+
+export const btn =
+  "rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:opacity-50"
+export const ghost =
+  "rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 disabled:opacity-50"
+const box =
+  "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+
+function Note({ result }: { result: Result | null }) {
+  if (!result?.error && !result?.ok) return null
+  return (
+    <span className={`text-xs ${result.error ? "text-rose-700" : "text-emerald-700"}`} role="status">
+      {result.error ?? result.ok}
+    </span>
+  )
+}
+
+/** While a run is going, re-read the page every 10 seconds so the result appears by itself. */
+export function RefreshWhileRunning({ running }: { running: boolean }) {
+  const router = useRouter()
+  useEffect(() => {
+    if (!running) return
+    const t = setInterval(() => router.refresh(), 10_000)
+    return () => clearInterval(t)
+  }, [running, router])
+  return null
+}
+
+export function RunNow({ siteId, running, compact }: { siteId: string; running: boolean; compact?: boolean }) {
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button type="button" className={compact ? ghost : btn} disabled={pending || running} onClick={() => start(async () => setResult(await runSite(siteId)))}>
+        {running ? "Checking…" : pending ? "Starting…" : "Run now"}
+      </button>
+      {!compact && <Note result={result} />}
+      {compact && result?.error && <Note result={result} />}
+    </span>
+  )
+}
+
+export function MuteControl({ siteId, fingerprint, muted }: { siteId: string; fingerprint: string; muted: boolean }) {
+  const [pending, start] = useTransition()
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  if (muted)
+    return (
+      <span className="inline-flex items-center gap-2">
+        <button type="button" className={ghost} disabled={pending} onClick={() => start(async () => setResult(await unmuteFinding(siteId, fingerprint)))}>
+          {pending ? "…" : "Unmute"}
+        </button>
+        {result?.error && <Note result={result} />}
+      </span>
+    )
+  if (!open)
+    return (
+      <button type="button" className="text-[11px] font-semibold text-slate-500 hover:text-slate-800" onClick={() => setOpen(true)}>
+        Mute…
+      </button>
+    )
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        start(async () => setResult(await muteFinding(siteId, fingerprint, note)))
+      }}
+    >
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this is acceptable (optional)" className="w-64 rounded-lg border border-slate-200 px-2 py-1 text-xs" maxLength={300} />
+      <button type="submit" className={ghost} disabled={pending}>
+        {pending ? "Muting…" : "Mute"}
+      </button>
+      <button type="button" className="text-[11px] text-slate-500" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+      <Note result={result} />
+    </form>
+  )
+}
+
+export function EnabledToggle({ siteId, enabled }: { siteId: string; enabled: boolean }) {
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <span className="inline-flex items-center gap-2">
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+        <input type="checkbox" checked={enabled} disabled={pending} onChange={(e) => start(async () => setResult(await setSiteEnabled(siteId, e.target.checked)))} />
+        Include in the daily check (6:30 AM)
+      </label>
+      <Note result={result} />
+    </span>
+  )
+}
+
+const lines = (v?: string[]) => (v ?? []).join("\n")
+
+export function SiteSettingsForm({
+  site,
+}: {
+  site?: { id: string; name: string; baseUrl: string; sitemapUrl: string; feedUrl: string | null; settings: SiteSettings }
+}) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  const s = site?.settings ?? {}
+  const [f, setF] = useState({
+    name: site?.name ?? "",
+    baseUrl: site?.baseUrl ?? "https://",
+    sitemapUrl: site?.sitemapUrl ?? "",
+    feedUrl: site?.feedUrl ?? "",
+    productPath: s.productPath ?? "",
+    claimCheck: s.claimCheck ?? false,
+    maxPages: s.maxPages ?? 400,
+    thinWords: s.thinWords ?? 250,
+    privatePaths: lines(s.privatePaths ?? ["/account", "/cart", "/checkout"]),
+    ignorePaths: lines(s.ignorePaths ?? ["/api/", "/_next/"]),
+  })
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }))
+
+  const field = (label: string, k: keyof typeof f, hint: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="block">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
+      <input value={String(f[k])} onChange={set(k)} className={box} {...props} />
+      <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>
+    </label>
+  )
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        start(async () => {
+          const r = await saveSite({ ...f, id: site?.id, maxPages: Number(f.maxPages), thinWords: Number(f.thinWords) })
+          setResult(r)
+          if (!site && r.ok) router.refresh()
+        })
+      }}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        {field("Name", "name", "Shown in OPS, e.g. PranaJiva.", { required: true, maxLength: 120 })}
+        {field("Website address", "baseUrl", "The homepage, https://…", { required: true })}
+        {field("Sitemap address", "sitemapUrl", "Leave empty for /sitemap.xml on the website.")}
+        {field("Merchant feed address", "feedUrl", "Optional. Google Shopping XML feed to check against the product pages.")}
+        {field("Product page pattern", "productPath", "Optional. Which paths are product pages, e.g. ^/shop/[^/]+$ — enables product checks.")}
+        <div className="grid grid-cols-2 gap-4">
+          {field("Pages per run", "maxPages", "10–2,000.", { type: "number", min: 10, max: 2000 })}
+          {field("Thin page under", "thinWords", "Words.", { type: "number", min: 0, max: 2000 })}
+        </div>
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Private paths</span>
+          <textarea value={f.privatePaths} onChange={set("privatePaths")} rows={4} className={box} />
+          <span className="mt-1 block text-[11px] text-slate-500">One per line. Must never be in the sitemap. Start a line with ! for an exception, e.g. !/tracker/guide.</span>
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Ignore paths</span>
+          <textarea value={f.ignorePaths} onChange={set("ignorePaths")} rows={4} className={box} />
+          <span className="mt-1 block text-[11px] text-slate-500">One per line. Never followed: APIs, feeds, assets.</span>
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-slate-700">
+        <input type="checkbox" checked={f.claimCheck} onChange={set("claimCheck")} />
+        Check product text and the feed for health wording Google may disapprove (for wellness, food and Ayurveda brands)
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={btn} disabled={pending}>
+          {pending ? "Saving…" : site ? "Save settings" : "Add site"}
+        </button>
+        <Note result={result} />
+      </div>
+    </form>
+  )
+}
