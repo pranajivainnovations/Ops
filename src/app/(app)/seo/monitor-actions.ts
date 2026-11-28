@@ -44,6 +44,7 @@ export interface SiteForm {
   thinWords: number
   privatePaths: string
   ignorePaths: string
+  listingPaths: string
 }
 
 export async function saveSite(site: SiteForm): Promise<Result & { id?: string }> {

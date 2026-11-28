@@ -14,6 +14,7 @@ export interface SiteSettings {
   thinWords?: number
   privatePaths?: string[]
   ignorePaths?: string[]
+  listingPaths?: string[]
 }
 
 export interface RunRow {

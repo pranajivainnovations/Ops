@@ -62,4 +62,5 @@ export const CATEGORY_LABEL: Record<string, string> = {
   feed: "Merchant feed",
   content: "Content",
   speed: "Speed",
+  ai: "AI search",
 }

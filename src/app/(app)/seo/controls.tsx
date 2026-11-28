@@ -124,6 +124,7 @@ export function SiteSettingsForm({
     thinWords: s.thinWords ?? 250,
     privatePaths: lines(s.privatePaths ?? ["/account", "/cart", "/checkout"]),
     ignorePaths: lines(s.ignorePaths ?? ["/api/", "/_next/"]),
+    listingPaths: lines(s.listingPaths ?? []),
   })
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }))
@@ -167,6 +168,11 @@ export function SiteSettingsForm({
           <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Ignore paths</span>
           <textarea value={f.ignorePaths} onChange={set("ignorePaths")} rows={4} className={box} />
           <span className="mt-1 block text-[11px] text-slate-500">One per line. Never followed: APIs, feeds, assets.</span>
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Listing pages</span>
+          <textarea value={f.listingPaths} onChange={set("listingPaths")} rows={3} className={box} />
+          <span className="mt-1 block text-[11px] text-slate-500">One per line, e.g. /shop. Each must always link to at least one product — an empty one is reported as an error. Needs the product page pattern.</span>
         </label>
       </div>
       <label className="flex items-center gap-2 text-xs text-slate-700">
