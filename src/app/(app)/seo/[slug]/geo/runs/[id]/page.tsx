@@ -1,14 +1,14 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { geoReady, loadGeoRun } from "@/lib/geo"
+import { APP_LABEL, geoReady, loadGeoRun, loadOpsPeople, type GeoRequestRow, type GeoRun, type RunConfigView, type RunPrompt } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { RefreshWhileRunning } from "../../../../controls"
 import { when } from "../../../../ui"
 import { geoMetrics } from "../../actions"
-import { CancelRun, RunPanel } from "../../controls"
-import { GeoNav, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
+import { CancelRun, CloseCapture, RunPanel } from "../../controls"
+import { BrandVerdict, GeoNav, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -22,6 +22,7 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
   if (!data) notFound()
   const { run, config, requests } = data
   const base = `/seo/${site.slug}`
+  if (run.trigger === "capture") return <CaptureSession site={site} base={base} run={run} config={config} prompts={data.prompts} requests={requests} />
   const active = run.status === "queued" || run.status === "running"
   const { metrics, error } = active ? { metrics: null, error: null } : await geoMetrics(site.id, run.id)
   const retryable = requests.filter((r) => ["failed", "uncertain", "skipped", "cancelled"].includes(r.state))
@@ -53,6 +54,7 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
             Limits: {config.maxOutputTokens} output tokens, {config.maxSearchCalls} searches, {Math.round(config.timeoutMs / 1000)} s timeout, {config.maxAttempts} attempts on
             rate limits · country {config.country} · caps {usd(config.runCapUsd)} per run, {usd(config.monthlyCapUsd)} per month
           </p>
+          <p>Web search: {config.searchMode === "required" ? "required" : "engine decides"}</p>
           <p className="text-[11px] text-slate-500">
             Instruction ({config.instruction?.version}): “{config.instruction?.text}”
           </p>
@@ -63,10 +65,15 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
 
       {error && <p className="text-xs text-rose-700">{error}</p>}
       {metrics && (
-        <section className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Coverage</p>
             <RateValue rate={metrics.coverage} />
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Searched the web</p>
+            <RateValue rate={metrics.search} />
+            {metrics.searchUnknown > 0 && <p className="text-[11px] text-slate-500">{metrics.searchUnknown} unknown</p>}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Non-branded mentioned / cited</p>
@@ -94,6 +101,12 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
             <p>
               Cited <RateValue rate={metrics.citation} />
             </p>
+            {(metrics.review > 0 || metrics.otherMeaning > 0) && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                {metrics.review > 0 && <b className="text-rose-700">{metrics.review} to review. </b>}
+                {metrics.otherMeaning > 0 && `${metrics.otherMeaning} used the name in another meaning.`}
+              </p>
+            )}
           </div>
         </section>
       )}
@@ -115,7 +128,8 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
             <tr>
               <th className="px-3 py-2">Question</th>
               <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Brand named</th>
+              <th className="px-3 py-2">Searched</th>
+              <th className="px-3 py-2">Brand</th>
               <th className="px-3 py-2">Site cited</th>
               <th className="px-3 py-2">Citations / sources</th>
               <th className="px-3 py-2 text-right">Cost</th>
@@ -138,7 +152,10 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
                   {r.attempts > 1 && <span className="ml-1 text-[11px] text-slate-500">{r.attempts} tries</span>}
                 </td>
                 <td className="px-3 py-2">
-                  <Yes value={r.brandMentioned} />
+                  <Yes value={r.searchObserved} />
+                </td>
+                <td className="px-3 py-2">
+                  <BrandVerdict entity={r.brandEntity} keyword={r.brandMentioned} />
                 </td>
                 <td className="px-3 py-2">{r.brandMentioned == null ? <span className="text-slate-400">—</span> : <Yes value={r.citesOwn} />}</td>
                 <td className="px-3 py-2 text-slate-600">
@@ -152,6 +169,165 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
           </tbody>
         </table>
       </section>
+    </div>
+  )
+}
+
+/** A capture session: one consumer app, answers pasted by hand. Its numbers are never mixed with API runs. */
+async function CaptureSession({
+  site,
+  base,
+  run,
+  config,
+  prompts,
+  requests,
+}: {
+  site: { id: string; name: string }
+  base: string
+  run: GeoRun
+  config: RunConfigView
+  prompts: RunPrompt[]
+  requests: GeoRequestRow[]
+}) {
+  const app = APP_LABEL[config.provider] ?? config.provider
+  const live = requests.filter((r) => r.state !== "cancelled")
+  const voided = requests.filter((r) => r.state === "cancelled")
+  const open = run.status === "running"
+  const { metrics, error } = live.length ? await geoMetrics(site.id, run.id) : { metrics: null, error: null }
+  const people = await loadOpsPeople([run.createdBy])
+  return (
+    <div className="space-y-6 p-6">
+      <GeoNav base={base} active="run" />
+      <section className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
+        <div className="space-y-1">
+          <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
+            {app} app — captured by hand <RunChip status={open ? "running" : run.status} />
+          </h2>
+          <p className="tabular-nums">
+            Started {when(run.createdAt)} by {people[run.createdBy ?? ""] ?? "someone"} · {live.length} of {prompts.length} questions captured · nothing sent, nothing spent
+          </p>
+          {config.note && <p>Session: {config.note}</p>}
+          <p className="text-[11px] text-slate-500">
+            Consumer-app answers are reported on their own — never averaged with API runs. Each answer is analysed exactly like an API answer.
+          </p>
+        </div>
+        {open && <CloseCapture siteId={site.id} runId={run.id} />}
+      </section>
+
+      {error && <p className="text-xs text-rose-700">{error}</p>}
+      {metrics && (
+        <section className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Captured</p>
+            <RateValue rate={metrics.coverage} />
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Searched the web</p>
+            <RateValue rate={metrics.search} />
+            {metrics.searchUnknown > 0 && <p className="text-[11px] text-slate-500">{metrics.searchUnknown} couldn&apos;t tell</p>}
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Non-branded mentioned / cited</p>
+            <p>
+              <RateValue rate={metrics.nonBranded.mention} />
+            </p>
+            <p>
+              <RateValue rate={metrics.nonBranded.citation} />
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Branded mentioned / cited</p>
+            <p>
+              <RateValue rate={metrics.branded.mention} />
+            </p>
+            <p>
+              <RateValue rate={metrics.branded.citation} />
+            </p>
+            {(metrics.review > 0 || metrics.otherMeaning > 0) && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                {metrics.review > 0 && <b className="text-rose-700">{metrics.review} to review. </b>}
+                {metrics.otherMeaning > 0 && `${metrics.otherMeaning} used the name in another meaning.`}
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full min-w-[820px] text-xs">
+          <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="px-3 py-2">Question</th>
+              <th className="px-3 py-2">Captured</th>
+              <th className="px-3 py-2">Model shown</th>
+              <th className="px-3 py-2">Searched</th>
+              <th className="px-3 py-2">Brand</th>
+              <th className="px-3 py-2">Site cited</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 align-top tabular-nums">
+            {prompts.map((p) => {
+              const r = live.find((x) => x.key === p.key)
+              return (
+                <tr key={p.key}>
+                  <td className="max-w-md px-3 py-2">
+                    <span className="font-mono text-[11px] font-semibold text-slate-800">
+                      {p.key} v{p.version}
+                    </span>
+                    <span className="ml-1 text-[10px] font-semibold uppercase text-slate-400">{p.branded ? "branded" : ""}</span>
+                    <p className="text-slate-600">{p.text}</p>
+                  </td>
+                  {r ? (
+                    <>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <Link href={`${base}/geo/answers/${r.id}`} className="font-semibold text-slate-800 underline-offset-2 hover:underline">
+                          {when(r.observedAt)}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">{r.model}</td>
+                      <td className="px-3 py-2">
+                        <Yes value={r.searchObserved} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <BrandVerdict entity={r.brandEntity} keyword={r.brandMentioned} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Yes value={r.citesOwn} />
+                      </td>
+                    </>
+                  ) : (
+                    <td colSpan={5} className="px-3 py-2">
+                      {open ? (
+                        <Link href={`${base}/geo/runs/${run.id}/capture?key=${p.key}`} className="font-semibold text-sky-700 underline">
+                          Capture answer →
+                        </Link>
+                      ) : (
+                        <span className="text-slate-400">Not captured</span>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </section>
+
+      {voided.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 text-[11px] text-slate-600">
+          <h3 className="text-xs font-bold text-slate-900">Voided captures ({voided.length})</h3>
+          <ul className="mt-1 space-y-0.5">
+            {voided.map((r) => (
+              <li key={r.id}>
+                <Link href={`${base}/geo/answers/${r.id}`} className="font-mono underline">
+                  {r.key}
+                </Link>{" "}
+                — {r.error}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

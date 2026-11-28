@@ -1,13 +1,13 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { geoReady, loadGeoRuns, type GeoSettings } from "@/lib/geo"
+import { APP_LABEL, geoReady, loadGeoRuns, loadLatestCaptures, type GeoSettings } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { RefreshWhileRunning } from "../../controls"
 import { when } from "../../ui"
 import { geoMetrics, geoPreview } from "./actions"
-import { RunPanel } from "./controls"
+import { CaptureStart, RunPanel } from "./controls"
 import { GeoNav, RateValue, RunChip, stateLabel, usd } from "./ui"
 
 export const dynamic = "force-dynamic"
@@ -33,10 +33,11 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
     )
 
   const geo = ((site.settings as Record<string, unknown>).geo ?? {}) as GeoSettings
-  const [runs, status] = await Promise.all([loadGeoRuns(site.id), geoPreview(site.id, {})])
-  const latest = runs.find((r) => !["queued", "running"].includes(r.status) && r.trigger === "manual")
+  const [runs, status, captures] = await Promise.all([loadGeoRuns(site.id), geoPreview(site.id, {}), loadLatestCaptures(site.id)])
+  const latest = runs.find((r) => !["queued", "running"].includes(r.status) && r.trigger === "manual" && r.mode === "api")
+  const appMetrics = await Promise.all(captures.map(async (c) => ({ run: c, m: (await geoMetrics(site.id, c.id)).metrics })))
   const metrics = latest ? await geoMetrics(site.id, latest.id) : null
-  const active = runs.some((r) => r.status === "queued" || r.status === "running")
+  const active = runs.some((r) => r.mode === "api" && (r.status === "queued" || r.status === "running"))
   const p = status.preview
 
   return (
@@ -73,7 +74,7 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
 
       <section className="space-y-3">
         <h3 className="text-xs font-bold text-slate-900">
-          Latest run{" "}
+          Latest API run{" "}
           {latest && (
             <span className="font-normal text-slate-500">
               — {when(latest.createdAt)} · {latest.provider} {latest.model} ·{" "}
@@ -86,7 +87,7 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
         {!latest && <p className="text-xs text-slate-500">No finished run yet.</p>}
         {metrics?.error && <p className="text-xs text-rose-700">{metrics.error}</p>}
         {metrics?.metrics && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Coverage</p>
               <p className="mt-1">
@@ -101,11 +102,24 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Searched the web</p>
+              <p className="mt-1">
+                <RateValue rate={metrics.metrics.search} />
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Answers where the engine searched before answering{metrics.metrics.searchUnknown ? ` (${metrics.metrics.searchUnknown} unknown)` : ""}.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Non-branded: brand mentioned</p>
               <p className="mt-1">
                 <RateValue rate={metrics.metrics.nonBranded.mention} />
               </p>
-              <p className="mt-1 text-[11px] text-slate-500">Questions that do not name {site.name}. The number that matters.</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Recognised as {site.name} the brand, in questions that do not name it.
+                {metrics.metrics.nonBranded.review ? ` ${metrics.metrics.nonBranded.review} need review.` : ""}
+                {metrics.metrics.nonBranded.otherMeaning ? ` ${metrics.metrics.nonBranded.otherMeaning} used the word in another meaning.` : ""}
+              </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Non-branded: site cited</p>
@@ -122,7 +136,11 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
               <p>
                 Cited <RateValue rate={metrics.metrics.branded.citation} />
               </p>
-              <p className="mt-1 text-[11px] text-slate-500">Recognition when asked by name — reported apart.</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Recognition when asked by name — reported apart.
+                {metrics.metrics.branded.otherMeaning ? ` ${metrics.metrics.branded.otherMeaning} read the name as something else.` : ""}
+                {metrics.metrics.branded.review ? ` ${metrics.metrics.branded.review} need review.` : ""}
+              </p>
             </div>
           </div>
         )}
@@ -132,6 +150,65 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
       </section>
 
       <RunPanel siteId={site.id} base={base} title="Run now" />
+
+      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+        <div>
+          <h3 className="text-xs font-bold text-slate-900">Consumer apps — answers captured by hand</h3>
+          <p className="text-[11px] text-slate-500">
+            What a customer actually sees in ChatGPT, Gemini, Perplexity, Claude or Copilot. Reported on their own; never averaged with the API numbers above.
+          </p>
+        </div>
+        {appMetrics.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-xs">
+              <thead className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="py-1 pr-3">App</th>
+                  <th className="py-1 pr-3">Latest session</th>
+                  <th className="py-1 pr-3">Captured</th>
+                  <th className="py-1 pr-3">Non-branded mentioned</th>
+                  <th className="py-1 pr-3">Non-branded cited</th>
+                  <th className="py-1 pr-3">Branded mentioned</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 tabular-nums">
+                {appMetrics.map(({ run: c, m }) => (
+                  <tr key={c.id}>
+                    <td className="py-2 pr-3 font-semibold text-slate-800">{APP_LABEL[c.provider] ?? c.provider}</td>
+                    <td className="py-2 pr-3">
+                      <Link href={`${base}/geo/runs/${c.id}`} className="underline">
+                        {when(c.createdAt)}
+                      </Link>{" "}
+                      {c.status === "running" && <span className="text-[11px] text-sky-700">open</span>}
+                    </td>
+                    {m ? (
+                      <>
+                        <td className="py-2 pr-3">
+                          <RateValue rate={m.coverage} />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <RateValue rate={m.nonBranded.mention} />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <RateValue rate={m.nonBranded.citation} />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <RateValue rate={m.branded.mention} />
+                        </td>
+                      </>
+                    ) : (
+                      <td colSpan={4} className="py-2 pr-3 text-slate-400">
+                        Nothing captured yet
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <CaptureStart siteId={site.id} base={base} />
+      </section>
 
       <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full min-w-[720px] text-xs">
@@ -163,10 +240,10 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
                       {when(r.createdAt)}
                     </Link>
                   </td>
-                  <td className="px-3 py-2 text-slate-500">{r.trigger === "retry" ? "Retry" : r.trigger === "schedule" ? "Scheduled" : "By hand"}</td>
-                  <td className="px-3 py-2 text-slate-600">
-                    {r.provider} · {r.model}
+                  <td className="px-3 py-2 text-slate-500">
+                    {r.trigger === "capture" ? "Captured from app" : r.trigger === "retry" ? "Retry" : r.trigger === "schedule" ? "Scheduled" : "By hand"}
                   </td>
+                  <td className="px-3 py-2 text-slate-600">{r.mode === "app" ? `${APP_LABEL[r.provider] ?? r.provider} app` : `${r.provider} · ${r.model}`}</td>
                   <td className="px-3 py-2">
                     <RunChip status={r.status} />
                   </td>

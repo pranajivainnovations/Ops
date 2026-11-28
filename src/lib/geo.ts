@@ -35,12 +35,25 @@ export interface GeoSettings {
   brandDomains?: string[]
   brandAliases?: string[]
   prices?: Record<string, GeoPrice>
+  searchMode?: "required" | "auto"
+}
+
+export type BrandEntity = "brand" | "other" | "unclear"
+
+export const APP_LABEL: Record<string, string> = {
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+  perplexity: "Perplexity",
+  claude: "Claude",
+  copilot: "Microsoft Copilot",
 }
 
 export interface GeoRun {
   id: string
   status: RunStatus
-  trigger: "manual" | "retry" | "schedule"
+  trigger: "manual" | "retry" | "schedule" | "capture"
+  /** api: sent through a provider's API · app: captured by hand from a consumer app. */
+  mode: "api" | "app"
   retryOf: string | null
   planned: number
   maxCost: number
@@ -67,11 +80,16 @@ export interface GeoRequestRow {
   reservedCost: number
   actualCost: number | null
   brandMentioned: boolean | null
+  /** The effective verdict: a person's correction, else the automatic one (null: not named). */
+  brandEntity: BrandEntity | null
+  searchObserved: boolean | null
   citesOwn: boolean
   inline: number
   sources: number
   error: string | null
   retryOf: string | null
+  model: string
+  observedAt: string | null
 }
 
 export interface GeoCitation {
@@ -114,7 +132,7 @@ export async function geoReady(): Promise<boolean> {
 }
 
 const RUN_SQL = `
-  SELECT u.id, u.status, u.trigger, u.retry_of, u.planned, u.max_cost, u.cost, u.config->>'provider' AS provider, u.config->>'model' AS model,
+  SELECT u.id, u.status, u.trigger, COALESCE(u.config->>'mode', 'api') AS mode, u.retry_of, u.planned, u.max_cost, u.cost, u.config->>'provider' AS provider, u.config->>'model' AS model,
          u.config->'price'->>'checkedOn' AS price_checked_on, u.created_at, u.started_at, u.finished_at, u.created_by,
          (SELECT jsonb_object_agg(state, c) FROM (SELECT r.state, COUNT(*)::int AS c FROM geo.requests r WHERE r.run_id = u.id AND r.site_id = u.site_id GROUP BY r.state) s) AS counts
     FROM geo.runs u`
@@ -124,6 +142,7 @@ const mapRun = (r: any): GeoRun => ({
   id: r.id,
   status: r.status,
   trigger: r.trigger,
+  mode: r.mode === "app" ? "app" : "api",
   retryOf: r.retry_of,
   planned: r.planned,
   maxCost: Number(r.max_cost),
@@ -146,14 +165,24 @@ export async function loadGeoRuns(siteId: string, limit = 30): Promise<GeoRun[]>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the run's frozen config, shown as recorded
 export type RunConfigView = Record<string, any>
 
-export async function loadGeoRun(siteId: string, runId: string): Promise<{ run: GeoRun; config: RunConfigView; requests: GeoRequestRow[] } | null> {
+export interface RunPrompt {
+  key: string
+  version: number
+  text: string
+  branded: boolean
+}
+
+export async function loadGeoRun(
+  siteId: string,
+  runId: string
+): Promise<{ run: GeoRun; config: RunConfigView; prompts: RunPrompt[]; requests: GeoRequestRow[] } | null> {
   const db = getDbPool()
   const { rows } = await db.query(`${RUN_SQL} WHERE u.id = $1 AND u.site_id = $2`, [runId, siteId])
   if (!rows[0]) return null
-  const { rows: cfg } = await db.query(`SELECT config FROM geo.runs WHERE id = $1 AND site_id = $2`, [runId, siteId])
+  const { rows: cfg } = await db.query(`SELECT config, prompts FROM geo.runs WHERE id = $1 AND site_id = $2`, [runId, siteId])
   const { rows: reqs } = await db.query(
     `SELECT r.id, p.key, v.version, v.text, v.branded, r.replicate, r.state, r.attempts, r.reserved_cost, r.actual_cost, r.brand_mentioned,
-            r.error, r.retry_of,
+            r.error, r.retry_of, r.search_observed, r.model, r.observed_at, COALESCE((SELECT c.to_value FROM geo.corrections c WHERE c.request_id = r.id AND c.site_id = r.site_id AND c.field = 'brand_entity' ORDER BY c.at DESC LIMIT 1), r.brand_entity) AS brand_entity,
             COUNT(c.*) FILTER (WHERE c.kind = 'inline')::int AS inline,
             COUNT(c.*) FILTER (WHERE c.kind = 'source')::int AS sources,
             COALESCE(BOOL_OR(c.kind = 'inline' AND c.owned), false) AS cites_own
@@ -169,6 +198,7 @@ export async function loadGeoRun(siteId: string, runId: string): Promise<{ run: 
   return {
     run: mapRun(rows[0]),
     config: cfg[0].config,
+    prompts: (cfg[0].prompts ?? []).map((p: RunPrompt) => ({ key: p.key, version: p.version, text: p.text, branded: p.branded })),
     requests: reqs.map((r) => ({
       id: r.id,
       key: r.key,
@@ -181,11 +211,15 @@ export async function loadGeoRun(siteId: string, runId: string): Promise<{ run: 
       reservedCost: Number(r.reserved_cost),
       actualCost: n(r.actual_cost),
       brandMentioned: r.brand_mentioned,
+      brandEntity: r.brand_entity,
+      searchObserved: r.search_observed,
       citesOwn: r.cites_own,
       inline: r.inline,
       sources: r.sources,
       error: r.error,
       retryOf: r.retry_of,
+      model: r.model,
+      observedAt: r.observed_at?.toISOString?.() ?? r.observed_at ?? null,
     })),
   }
 }
@@ -209,6 +243,20 @@ export interface GeoAnswer {
   answer: string | null
   brandMentioned: boolean | null
   brandMatch: { alias: string; start: number; end: number } | null
+  /** Effective verdict (a person's correction wins) and the automatic one, with its evidence. */
+  brandEntity: BrandEntity | null
+  autoEntity: BrandEntity | null
+  brandSignals: { occurrences: number; ownCited: boolean; ownInText: boolean; brandWords: string[]; conceptWords: string[] } | null
+  extractorVersion: string | null
+  corrections: Array<{ from: string | null; to: string; reason: string | null; actor: string; at: string }>
+  searchMode: "required" | "auto"
+  mode: "api" | "app"
+  runStatus: string
+  observedAt: string | null
+  observer: string | null
+  captureNote: string | null
+  answerSha256: string | null
+  attachments: Array<{ id: string; contentType: string; bytes: number; sha256: string; uploadedBy: string; uploadedAt: string }>
   usage: Record<string, unknown> | null
   reservedCost: number
   actualCost: number | null
@@ -223,7 +271,8 @@ export interface GeoAnswer {
 export async function loadGeoAnswer(siteId: string, requestId: string): Promise<GeoAnswer | null> {
   const db = getDbPool()
   const { rows } = await db.query(
-    `SELECT r.*, p.key, v.version, v.text, v.branded, u.config->'instruction' AS instruction
+    `SELECT r.*, p.key, v.version, v.text, v.branded, u.config->'instruction' AS instruction, u.config->>'searchMode' AS search_mode, u.status AS run_status,
+            COALESCE((SELECT c.to_value FROM geo.corrections c WHERE c.request_id = r.id AND c.site_id = r.site_id AND c.field = 'brand_entity' ORDER BY c.at DESC LIMIT 1), r.brand_entity) AS effective_entity
        FROM geo.requests r
        JOIN geo.prompt_versions v ON v.id = r.prompt_version_id AND v.site_id = r.site_id
        JOIN geo.prompts p ON p.id = v.prompt_id AND p.site_id = v.site_id
@@ -235,6 +284,14 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
   if (!r) return null
   const { rows: cites } = await db.query(
     `SELECT kind, raw_url, url, host, title, start_index, end_index, owned FROM geo.citations WHERE request_id = $1 AND site_id = $2 ORDER BY kind, start_index NULLS LAST, url`,
+    [requestId, siteId]
+  )
+  const { rows: corr } = await db.query(
+    `SELECT from_value, to_value, reason, actor, at FROM geo.corrections WHERE request_id = $1 AND site_id = $2 ORDER BY at DESC`,
+    [requestId, siteId]
+  )
+  const { rows: att } = await db.query(
+    `SELECT id, content_type, bytes, sha256, uploaded_by, uploaded_at FROM geo.attachments WHERE request_id = $1 AND site_id = $2 ORDER BY uploaded_at`,
     [requestId, siteId]
   )
   const iso = (d: Date | string | null) => (d ? (typeof d === "string" ? d : d.toISOString()) : null)
@@ -257,6 +314,19 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
     answer: r.answer,
     brandMentioned: r.brand_mentioned,
     brandMatch: r.brand_match,
+    brandEntity: r.effective_entity,
+    autoEntity: r.brand_entity,
+    brandSignals: r.brand_signals,
+    extractorVersion: r.extractor_version,
+    corrections: corr.map((c) => ({ from: c.from_value, to: c.to_value, reason: c.reason, actor: c.actor, at: iso(c.at)! })),
+    searchMode: r.search_mode === "required" ? "required" : "auto",
+    mode: r.mode === "app" ? "app" : "api",
+    runStatus: r.run_status,
+    observedAt: iso(r.observed_at),
+    observer: r.observer,
+    captureNote: r.capture_note,
+    answerSha256: r.answer_sha256,
+    attachments: att.map((a) => ({ id: a.id, contentType: a.content_type, bytes: a.bytes, sha256: a.sha256, uploadedBy: a.uploaded_by, uploadedAt: iso(a.uploaded_at)! })),
     usage: r.usage,
     reservedCost: Number(r.reserved_cost),
     actualCost: n(r.actual_cost),
@@ -318,4 +388,22 @@ export async function loadOpsPeople(ids: Array<string | null>): Promise<Record<s
   } catch {
     return {}
   }
+}
+
+/** One screenshot's storage record, for the evidence route. */
+export async function loadAttachment(id: string): Promise<{ storageKey: string; contentType: string; sha256: string } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null
+  const { rows } = await getDbPool().query(`SELECT storage_key, content_type, sha256 FROM geo.attachments WHERE id = $1`, [id])
+  return rows[0] ? { storageKey: rows[0].storage_key, contentType: rows[0].content_type, sha256: rows[0].sha256 } : null
+}
+
+/** The latest capture session per consumer app, newest first. */
+export async function loadLatestCaptures(siteId: string): Promise<GeoRun[]> {
+  const { rows } = await getDbPool().query(
+    `${RUN_SQL} WHERE u.site_id = $1 AND u.trigger = 'capture'
+       AND u.created_at = (SELECT MAX(x.created_at) FROM geo.runs x WHERE x.site_id = u.site_id AND x.trigger = 'capture' AND x.config->>'provider' = u.config->>'provider')
+     ORDER BY u.created_at DESC`,
+    [siteId]
+  )
+  return rows.map(mapRun)
 }

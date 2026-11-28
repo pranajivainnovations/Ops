@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache"
 
+import crypto from "crypto"
+
 import { getCurrentSession } from "@/lib/auth"
 import { callBackend } from "@/lib/backend"
+import { putPrivateObject } from "@/lib/s3"
 import type { GeoSettings } from "@/lib/geo"
 
 /**
@@ -83,9 +86,21 @@ export interface Metrics {
   coverage: Rate
   mention: Rate
   citation: Rate
-  branded: { mention: Rate; citation: Rate }
-  nonBranded: { mention: Rate; citation: Rate }
+  branded: { mention: Rate; citation: Rate; review: number; otherMeaning: number }
+  nonBranded: { mention: Rate; citation: Rate; review: number; otherMeaning: number }
+  search: Rate
+  searchUnknown: number
+  review: number
+  otherMeaning: number
   gaps: Record<string, number>
+}
+
+/** A person's verdict on whether an answer names the brand. Recorded with who and when; the latest counts. */
+export async function geoReviewBrand(siteId: string, requestId: string, value: "brand" | "other", reason: string): Promise<Result> {
+  const { error } = await geo({ action: "brand_review", siteId, requestId, value, reason })
+  if (error) return { error }
+  refresh()
+  return { ok: value === "brand" ? "Marked as the brand. The run's numbers now count it." : "Marked as another meaning. It no longer counts as a mention." }
 }
 
 export async function geoMetrics(siteId: string, runId: string): Promise<{ metrics?: Metrics; error?: string }> {
@@ -163,4 +178,104 @@ export async function geoAddPrompt(siteId: string, key: string, category: string
   if (error) return { error }
   refresh()
   return { ok: `${key.toUpperCase()} added.` }
+}
+
+/* ── Consumer-app captures ─────────────────────────────────────────────────────────────────── */
+
+export async function geoCaptureStart(siteId: string, app: string, keys: string[] | null, note: string): Promise<Result & { runId?: string }> {
+  const { data, error } = await geo<{ runId: string; questions: number }>({ action: "capture_start", siteId, app, keys, note })
+  if (error) return { error }
+  refresh()
+  return { ok: `Capture session started: ${data!.questions} questions.`, runId: data!.runId }
+}
+
+const IMAGE_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }
+const MAX_SHOT = 8 * 1024 * 1024
+
+/** Store screenshots privately under the answer's evidence path, then record each with its SHA-256. */
+async function storeScreenshots(siteId: string, requestId: string, files: File[]): Promise<string[]> {
+  const problems: string[] = []
+  for (const f of files.slice(0, 5)) {
+    if (!f || !f.size) continue
+    const ext = IMAGE_EXT[f.type]
+    if (!ext) {
+      problems.push(`${f.name}: only PNG, JPEG or WebP`)
+      continue
+    }
+    if (f.size > MAX_SHOT) {
+      problems.push(`${f.name}: over 8 MB`)
+      continue
+    }
+    const body = Buffer.from(await f.arrayBuffer())
+    const sha256 = crypto.createHash("sha256").update(body).digest("hex")
+    const key = `geo/evidence/${siteId}/${requestId}/${crypto.randomUUID()}.${ext}`
+    try {
+      await putPrivateObject(key, body, f.type)
+    } catch {
+      problems.push(`${f.name}: could not be stored`)
+      continue
+    }
+    const { error } = await geo({ action: "capture_attach", siteId, requestId, key, contentType: f.type, bytes: body.length, sha256 })
+    if (error) problems.push(`${f.name}: ${error}`)
+  }
+  return problems
+}
+
+/** Save one captured answer (and any screenshots) from the capture form. */
+export async function geoCaptureSave(form: FormData): Promise<Result & { requestId?: string; warning?: string }> {
+  const siteId = String(form.get("siteId") ?? "")
+  const runId = String(form.get("runId") ?? "")
+  const searched = String(form.get("searched") ?? "")
+  const observedLocal = String(form.get("observedAt") ?? "")
+  /* datetime-local carries no zone: it is India time. */
+  const observedAt = observedLocal ? new Date(`${observedLocal}:00+05:30`).toISOString() : undefined
+  const { data, error } = await geo<{ requestId: string; brandEntity: string | null; citations: number }>({
+    action: "capture_save",
+    siteId,
+    runId,
+    key: String(form.get("key") ?? ""),
+    answer: String(form.get("answer") ?? ""),
+    model: String(form.get("model") ?? ""),
+    observedAt,
+    searched: searched === "yes" ? true : searched === "no" ? false : null,
+    sourcesShown: form.get("sourcesShown") === "on",
+    sources: String(form.get("sources") ?? ""),
+    note: String(form.get("note") ?? ""),
+  })
+  if (error) return { error }
+  const files = form.getAll("screenshots").filter((x): x is File => typeof x === "object" && x !== null && "arrayBuffer" in x)
+  const problems = files.length ? await storeScreenshots(siteId, data!.requestId, files) : []
+  refresh()
+  const verdict = data!.brandEntity === "brand" ? "names the brand" : data!.brandEntity === "other" ? "uses the name in another meaning" : data!.brandEntity === "unclear" ? "needs review" : "does not name the brand"
+  return {
+    ok: `Captured — ${verdict}, ${data!.citations} ${data!.citations === 1 ? "link" : "links"}.`,
+    warning: problems.length ? `The answer is saved, but these screenshots were not: ${problems.join("; ")}. You can add them on the answer page.` : undefined,
+    requestId: data!.requestId,
+  }
+}
+
+export async function geoAddScreenshots(form: FormData): Promise<Result> {
+  const siteId = String(form.get("siteId") ?? "")
+  const requestId = String(form.get("requestId") ?? "")
+  const files = form.getAll("screenshots").filter((x): x is File => typeof x === "object" && x !== null && "arrayBuffer" in x && (x as File).size > 0)
+  if (!files.length) return { error: "Choose a screenshot." }
+  const session = await getCurrentSession()
+  if (!session?.userId) return { error: "Your session has expired. Sign in again." }
+  const problems = await storeScreenshots(siteId, requestId, files)
+  refresh()
+  return problems.length ? { error: problems.join("; ") } : { ok: files.length === 1 ? "Screenshot added." : `${files.length} screenshots added.` }
+}
+
+export async function geoCaptureVoid(siteId: string, requestId: string, reason: string): Promise<Result> {
+  const { error } = await geo({ action: "capture_void", siteId, requestId, reason })
+  if (error) return { error }
+  refresh()
+  return { ok: "Voided. It is kept as recorded; the question can be captured again." }
+}
+
+export async function geoCaptureClose(siteId: string, runId: string): Promise<Result> {
+  const { data, error } = await geo<{ status: string; captured: number; planned: number }>({ action: "capture_close", siteId, runId })
+  if (error) return { error }
+  refresh()
+  return { ok: `Closed: ${data!.captured} of ${data!.planned} questions captured.` }
 }

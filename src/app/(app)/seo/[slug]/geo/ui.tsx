@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import type { RequestState, RunStatus } from "@/lib/geo"
+import type { BrandEntity, RequestState, RunStatus } from "@/lib/geo"
 
 import type { Rate } from "./actions"
 
@@ -78,4 +78,13 @@ export function RateValue({ rate }: { rate: Rate }) {
 export function Yes({ value }: { value: boolean | null }) {
   if (value == null) return <span className="text-slate-400">—</span>
   return value ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="text-slate-500">No</span>
+}
+
+/** The brand verdict for one answer. "Review" and "Other meaning" never count as mentions. */
+export function BrandVerdict({ entity, keyword }: { entity: BrandEntity | null; keyword: boolean | null }) {
+  if (keyword == null && entity == null) return <span className="text-slate-400">—</span>
+  if (entity === "brand") return <span className="font-semibold text-emerald-700">Yes</span>
+  if (entity === "other") return <span className="text-amber-700" title="The name appears, but means something else">Other meaning</span>
+  if (entity === "unclear") return <span className="font-semibold text-rose-700" title="Not counted until reviewed">Review</span>
+  return <span className="text-slate-500">No</span>
 }

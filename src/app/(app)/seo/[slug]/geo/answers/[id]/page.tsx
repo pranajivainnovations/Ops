@@ -1,11 +1,12 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { geoReady, loadGeoAnswer, type GeoCitation } from "@/lib/geo"
+import { APP_LABEL, geoReady, loadGeoAnswer, loadOpsPeople, type GeoCitation } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { when } from "../../../../ui"
-import { GeoNav, StateChip, Yes, usd } from "../../ui"
+import { AddScreenshots, BrandReview, VoidCapture } from "../../controls"
+import { BrandVerdict, GeoNav, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -41,6 +42,8 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
   if (!site || !/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const a = await loadGeoAnswer(site.id, id)
   if (!a) notFound()
+  const people = await loadOpsPeople([...a.corrections.map((c) => c.actor), a.observer, ...a.attachments.map((x) => x.uploadedBy)])
+  const app = a.mode === "app" ? (APP_LABEL[a.provider] ?? a.provider) : null
   const base = `/seo/${site.slug}`
   const inline = a.citations.filter((c) => c.kind === "inline")
   const sources = a.citations.filter((c) => c.kind === "source")
@@ -66,15 +69,16 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
           — “{a.text}”
         </h2>
         <p className="flex flex-wrap items-center gap-2">
-          <StateChip state={a.state} /> {a.branded ? "Branded question" : "Non-branded question"} · {a.provider} · asked {a.model}
+          <StateChip state={a.state} /> {a.branded ? "Branded question" : "Non-branded question"} · {app ? `${app} app, captured by hand · model shown: ${a.model}` : `${a.provider} · asked ${a.model}`}
           {a.actualModel && a.actualModel !== a.model ? ` (answered by ${a.actualModel})` : ""} · {when(a.finishedAt ?? a.startedAt)}
         </p>
         <p>
-          Searched the web: <Yes value={a.searchObserved} /> · Brand named: <Yes value={a.brandMentioned} /> · Own site cited inline:{" "}
+          Searched the web: <Yes value={a.searchObserved} /> ({app ? "as seen in the app" : a.searchMode === "required" ? "required" : "engine decided"}) · Brand:{" "}
+          <BrandVerdict entity={a.brandEntity} keyword={a.brandMentioned} /> · Own site cited inline:{" "}
           <Yes value={a.brandMentioned == null ? null : inline.some((c) => c.owned)} />
         </p>
         <p className="tabular-nums">
-          Cost: {a.actualCost != null ? usd(a.actualCost) : `held ${usd(a.reservedCost)} (not settled)`}
+          {app ? "Captured by hand — no API call, no cost" : <>Cost: {a.actualCost != null ? usd(a.actualCost) : `held ${usd(a.reservedCost)} (not settled)`}</>}
           {a.usage && typeof a.usage === "object" && "inputTokens" in a.usage
             ? ` · ${a.usage.inputTokens} input + ${a.usage.outputTokens} output tokens, ${a.usage.searchCalls} ${a.usage.searchCalls === 1 ? "search" : "searches"} (${a.usage.basis})`
             : ""}
@@ -83,6 +87,35 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
         {a.error && <p className="text-rose-700">{a.error}</p>}
         {a.instruction && <p className="text-[11px] text-slate-500">Sent with the instruction ({a.instruction.version}): “{a.instruction.text}”</p>}
       </section>
+
+      {app && (
+        <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
+          <h3 className="text-xs font-bold text-slate-900">Evidence</h3>
+          <p className="tabular-nums">
+            Seen in {app} at {when(a.observedAt)} by {people[a.observer ?? ""] ?? "someone"} · stored {when(a.finishedAt)}
+          </p>
+          {a.captureNote && <p>Note: {a.captureNote}</p>}
+          <p className="break-all font-mono text-[11px] text-slate-500">SHA-256 of the answer text: {a.answerSha256}</p>
+          {a.attachments.length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              {a.attachments.map((x) => (
+                <a key={x.id} href={`/api/geo/evidence/${x.id}`} target="_blank" rel="noopener noreferrer" className="block w-48 rounded-lg border border-slate-200 p-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private evidence served by OPS itself, not the image optimiser */}
+                  <img src={`/api/geo/evidence/${x.id}`} alt={`Screenshot uploaded ${when(x.uploadedAt)}`} className="h-32 w-full rounded object-cover object-top" />
+                  <span className="mt-1 block text-[10px] text-slate-500">
+                    {Math.round(x.bytes / 1024)} KB · {people[x.uploadedBy] ?? "someone"} · {when(x.uploadedAt)}
+                  </span>
+                </a>
+              ))}
+            </div>
+          )}
+          {a.state !== "cancelled" && a.attachments.length < 5 && <AddScreenshots siteId={site.id} requestId={a.id} />}
+          {a.state !== "cancelled" && a.runStatus === "running" && <VoidCapture siteId={site.id} requestId={a.id} />}
+          <p className="text-[11px] text-slate-500">
+            The answer, app, model, time and observer cannot be changed. Screenshots are private and shown only if their bytes still match the fingerprint recorded at upload.
+          </p>
+        </section>
+      )}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h3 className="text-xs font-bold text-slate-900">The answer, as received</h3>
@@ -102,6 +135,37 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
           <p className="mt-2 text-xs text-slate-500">No answer text.</p>
         )}
       </section>
+
+      {a.brandMentioned && (
+        <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
+          <h3 className="text-xs font-bold text-slate-900">Is this {site.name} the brand?</h3>
+          <p>
+            Automatic verdict ({a.extractorVersion ?? "—"}): <BrandVerdict entity={a.autoEntity} keyword={a.brandMentioned} />
+            {a.brandSignals && (
+              <span className="text-[11px] text-slate-500">
+                {" "}
+                — named {a.brandSignals.occurrences}×{a.brandSignals.ownCited ? " · own site cited" : ""}
+                {a.brandSignals.ownInText ? " · own domain in the text" : ""}
+                {a.brandSignals.brandWords.length ? ` · company words: ${a.brandSignals.brandWords.join(", ")}` : ""}
+                {a.brandSignals.conceptWords.length ? ` · concept words: ${a.brandSignals.conceptWords.join(", ")}` : ""}
+              </span>
+            )}
+          </p>
+          {a.corrections.length > 0 && (
+            <ul className="space-y-0.5 text-[11px]">
+              {a.corrections.map((c, i) => (
+                <li key={i} className="tabular-nums">
+                  {when(c.at)} · changed from {c.from ?? "—"} to <b>{c.to}</b> by {people[c.actor] ?? "someone"}
+                  {c.reason ? ` — “${c.reason}”` : ""}
+                  {i === 0 ? " (counts)" : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          <BrandReview siteId={site.id} requestId={a.id} current={a.brandEntity} />
+          <p className="text-[11px] text-slate-500">Only “the brand” counts as a mention. The answer and the automatic verdict stay as recorded.</p>
+        </section>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5">

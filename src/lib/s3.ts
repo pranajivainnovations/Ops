@@ -216,3 +216,29 @@ export async function uploadProductImage(
 
   return { s3Key, url: buildPublicUrl(s3Key) }
 }
+
+/* ── GEO evidence: private screenshots ───────────────────────────────────────────────────────────
+   Screenshots of consumer-app answers (OPS → Search & AI → GEO). Private ACL, never a public URL:
+   OPS serves them through its own signed-in route (app/api/geo/evidence/[id]) after checking the
+   bytes still match the SHA-256 recorded when they were uploaded. */
+
+export async function putPrivateObject(key: string, body: Buffer, contentType: string): Promise<void> {
+  await getS3Client().send(
+    new PutObjectCommand({
+      Bucket: process.env.S3_BUCKET || "pranajiva-innovations",
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      ACL: "private",
+      CacheControl: "private, no-store",
+    })
+  )
+}
+
+export async function getPrivateObject(key: string): Promise<Buffer> {
+  const { GetObjectCommand } = await import("@aws-sdk/client-s3")
+  const out = await getS3Client().send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET || "pranajiva-innovations", Key: key }))
+  const bytes = await out.Body?.transformToByteArray()
+  if (!bytes) throw new Error("Empty object")
+  return Buffer.from(bytes)
+}

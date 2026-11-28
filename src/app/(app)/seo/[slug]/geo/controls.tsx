@@ -8,11 +8,17 @@ import type { GeoPrompt, GeoSettings } from "@/lib/geo"
 import { btn, ghost } from "../../controls"
 import {
   geoAddPrompt,
+  geoAddScreenshots,
   geoAddVersion,
+  geoCaptureClose,
+  geoCaptureSave,
+  geoCaptureStart,
+  geoCaptureVoid,
   geoCancel,
   geoDeleteKey,
   geoSaveKey,
   geoPreview,
+  geoReviewBrand,
   geoRun,
   geoSaveSettings,
   geoTogglePrompt,
@@ -304,6 +310,7 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
     maxInputTokens: String(s.maxInputTokens ?? 30000),
     timeoutSec: String(Math.round((s.timeoutMs ?? 90000) / 1000)),
     country: s.country ?? "IN",
+    searchMode: (s.searchMode ?? "required") as string,
     brandDomains: lines(s.brandDomains),
     brandAliases: lines(s.brandAliases),
   })
@@ -365,6 +372,7 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
             maxInputTokens: Number(f.maxInputTokens),
             timeoutMs: Number(f.timeoutSec) * 1000,
             country: f.country.trim().toUpperCase(),
+            searchMode: f.searchMode === "auto" ? "auto" : "required",
             language: s.language ?? "en",
             brandDomains: split(f.brandDomains),
             brandAliases: split(f.brandAliases),
@@ -398,6 +406,14 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
         </label>
         {field("Model", "model", "As the provider names it, e.g. gpt-4.1-mini.", { onBlur: () => loadPrice(pk) })}
         {field("Repeats per question", "repeats", "1–5. A question can override it.", { inputMode: "numeric" })}
+        <label className="block">
+          <span className={label}>Web search</span>
+          <select value={f.searchMode} onChange={(e) => setF({ ...f, searchMode: e.target.value })} className={box}>
+            <option value="required">Required — the benchmark</option>
+            <option value="auto">Engine decides</option>
+          </select>
+          <span className="mt-1 block text-[11px] text-slate-500">Frozen on each run; only compare runs with the same setting.</span>
+        </label>
         {field("Monthly cap (USD)", "monthlyCapUsd", "Held spend this month may not pass it.", { inputMode: "decimal" })}
         {field("Per-run cap (USD)", "runCapUsd", "A run's maximum may not pass it.", { inputMode: "decimal" })}
         {field("Country", "country", "Two letters; sent as the searcher's approximate location.")}
@@ -573,5 +589,248 @@ export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: K
         used and this one can be removed. Use a key from a separate GEO project with its own spending limit — not the Cake Studio or Instagram key.
       </p>
     </div>
+  )
+}
+
+/** Overrule the automatic brand verdict on one answer. Kept with who, when and why; the latest counts. */
+export function BrandReview({ siteId, requestId, current }: { siteId: string; requestId: string; current: "brand" | "other" | "unclear" | null }) {
+  const [pending, start] = useTransition()
+  const [reason, setReason] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  const act = (value: "brand" | "other") => start(async () => setResult(await geoReviewBrand(siteId, requestId, value, reason)))
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why (optional)" className="w-56 rounded-lg border border-slate-200 px-2 py-1 text-[11px]" />
+      <button type="button" className={ghost} disabled={pending || current === "brand"} onClick={() => act("brand")}>
+        It is the brand
+      </button>
+      <button type="button" className={ghost} disabled={pending || current === "other"} onClick={() => act("other")}>
+        Another meaning
+      </button>
+      <Note result={result} />
+    </div>
+  )
+}
+
+const APPS: Array<[string, string]> = [
+  ["chatgpt", "ChatGPT"],
+  ["gemini", "Gemini"],
+  ["perplexity", "Perplexity"],
+  ["claude", "Claude"],
+  ["copilot", "Microsoft Copilot"],
+]
+
+/** Start a capture session: one consumer app, chosen questions. Nothing is sent or spent. */
+export function CaptureStart({ siteId, base }: { siteId: string; base: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [app, setApp] = useState("chatgpt")
+  const [which, setWhich] = useState<"all" | "some">("all")
+  const [keys, setKeys] = useState("PJ-01, PJ-07, PJ-17")
+  const [note, setNote] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault()
+        start(async () => {
+          const r = await geoCaptureStart(siteId, app, which === "some" ? keys.split(/[\s,]+/).filter(Boolean) : null, note)
+          setResult(r)
+          if (r.runId) router.push(`${base}/geo/runs/${r.runId}`)
+        })
+      }}
+    >
+      <label className="block">
+        <span className={label}>App</span>
+        <select value={app} onChange={(e) => setApp(e.target.value)} className={box}>
+          {APPS.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 pb-2">
+        <input type="radio" checked={which === "all"} onChange={() => setWhich("all")} /> Every active question
+      </label>
+      <label className="flex items-center gap-2 pb-2">
+        <input type="radio" checked={which === "some"} onChange={() => setWhich("some")} /> Only
+        <input value={keys} onChange={(e) => setKeys(e.target.value)} disabled={which !== "some"} className="w-44 rounded-lg border border-slate-200 px-2 py-1 font-mono text-[11px] disabled:opacity-50" aria-label="Question IDs" />
+      </label>
+      <label className="block min-w-[220px] flex-1">
+        <span className={label}>Session note</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. logged out, fresh chat, phone, Delhi" className={box} />
+      </label>
+      <button type="submit" className={btn} disabled={pending}>
+        {pending ? "Starting…" : "Start capturing"}
+      </button>
+      <Note result={result} />
+    </form>
+  )
+}
+
+const nowLocal = () => {
+  const d = new Date(Date.now() + 5.5 * 3600_000)
+  return d.toISOString().slice(0, 16)
+}
+
+/** Paste one answer exactly as the app showed it. Saved once; it cannot be edited afterwards. */
+export function CaptureForm({ siteId, runId, questionKey, base, appLabel }: { siteId: string; runId: string; questionKey: string; base: string; appLabel: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<(Result & { requestId?: string; warning?: string }) | null>(null)
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const form = new FormData(e.currentTarget)
+        start(async () => {
+          const r = await geoCaptureSave(form)
+          setResult(r)
+          /* Stay on the form when a screenshot failed, so the warning is seen. */
+          if (r.requestId && !r.warning) router.push(`${base}/geo/answers/${r.requestId}`)
+        })
+      }}
+    >
+      <input type="hidden" name="siteId" value={siteId} />
+      <input type="hidden" name="runId" value={runId} />
+      <input type="hidden" name="key" value={questionKey} />
+      <label className="block">
+        <span className={label}>The complete answer, exactly as {appLabel} showed it</span>
+        <textarea name="answer" required rows={14} className={`${box} font-mono`} placeholder="Paste the whole answer — headings, lists and all." />
+      </label>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="block">
+          <span className={label}>Model shown in the app</span>
+          <input name="model" className={box} placeholder="e.g. GPT-5 — leave empty if not shown" />
+        </label>
+        <label className="block">
+          <span className={label}>Seen at (India time)</span>
+          <input name="observedAt" type="datetime-local" defaultValue={nowLocal()} className={box} />
+        </label>
+        <label className="block">
+          <span className={label}>Did it search the web?</span>
+          <select name="searched" defaultValue="unknown" className={box}>
+            <option value="yes">Yes — it showed searching or sources</option>
+            <option value="no">No</option>
+            <option value="unknown">Can&apos;t tell</option>
+          </select>
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-slate-700">
+        <input type="checkbox" name="sourcesShown" defaultChecked /> The app listed its sources
+      </label>
+      <label className="block">
+        <span className={label}>Sources it cited — one per line, title then link</span>
+        <textarea name="sources" rows={5} className={`${box} font-mono`} placeholder={"PranaJiva Herbal Hair Wash — https://pranajiva.in/shop/…\nNat Habit https://nathabit.in/…"} />
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className={label}>Note</span>
+          <input name="note" className={box} placeholder="Anything unusual about this answer" />
+        </label>
+        <label className="block">
+          <span className={label}>Screenshots (optional, up to 5)</span>
+          <input name="screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple className="mt-1 block text-xs" />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={btn} disabled={pending || !!result?.requestId}>
+          {pending ? "Saving…" : "Save capture"}
+        </button>
+        <Note result={result} />
+      </div>
+      {result?.warning && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          {result.warning}{" "}
+          <a href={`${base}/geo/answers/${result.requestId}`} className="font-semibold underline">
+            Open the answer
+          </a>
+        </p>
+      )}
+      <p className="text-[11px] text-slate-500">
+        Saved once and kept as evidence: it cannot be edited. A mistake is voided (with a reason) and captured again.
+      </p>
+    </form>
+  )
+}
+
+export function AddScreenshots({ siteId, requestId }: { siteId: string; requestId: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const form = new FormData(e.currentTarget)
+        start(async () => {
+          setResult(await geoAddScreenshots(form))
+          router.refresh()
+        })
+      }}
+    >
+      <input type="hidden" name="siteId" value={siteId} />
+      <input type="hidden" name="requestId" value={requestId} />
+      <input name="screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple className="text-xs" />
+      <button type="submit" className={ghost} disabled={pending}>
+        {pending ? "Uploading…" : "Add screenshot"}
+      </button>
+      <Note result={result} />
+    </form>
+  )
+}
+
+export function VoidCapture({ siteId, requestId }: { siteId: string; requestId: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [reason, setReason] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this capture wrong?" className="w-64 rounded-lg border border-slate-200 px-2 py-1 text-[11px]" />
+      <button
+        type="button"
+        className={ghost}
+        disabled={pending || !reason.trim()}
+        onClick={() =>
+          start(async () => {
+            setResult(await geoCaptureVoid(siteId, requestId, reason))
+            router.refresh()
+          })
+        }
+      >
+        Void capture
+      </button>
+      <Note result={result} />
+    </div>
+  )
+}
+
+export function CloseCapture({ siteId, runId }: { siteId: string; runId: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        className={ghost}
+        disabled={pending}
+        onClick={() => {
+          if (confirm("Close this capture session? No more answers can be added to it."))
+            start(async () => {
+              setResult(await geoCaptureClose(siteId, runId))
+              router.refresh()
+            })
+        }}
+      >
+        {pending ? "Closing…" : "Close session"}
+      </button>
+      <Note result={result} />
+    </span>
   )
 }
