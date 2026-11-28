@@ -4,6 +4,18 @@ const nextConfig: NextConfig = {
   output: "standalone",
 
   /**
+   * Upload size for server actions.
+   *
+   * Next caps a server action's request body at 1 MB by default, and product, baker and broadcast
+   * images are uploaded through server actions — so a single 2 MB product photo failed with
+   * "413 Request Entity Too Large" (28 Nov 2026, Neem Powder photos). Each image is still capped
+   * at 8 MB by lib/s3.ts; 50 MB lets a batch of six full-size photos go up in one press.
+   */
+  experimental: {
+    serverActions: { bodySizeLimit: "50mb" },
+  },
+
+  /**
    * Image optimisation.
    *
    * The AI Designs screen shows dozens of generated cakes at a time. Those files are full-resolution
