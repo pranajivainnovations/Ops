@@ -45,6 +45,7 @@ export interface SiteForm {
   privatePaths: string
   ignorePaths: string
   listingPaths: string
+  indexnowKey: string
 }
 
 export async function saveSite(site: SiteForm): Promise<Result & { id?: string }> {
@@ -67,4 +68,23 @@ export async function muteFinding(siteId: string, fingerprint: string, note: str
 export async function unmuteFinding(siteId: string, fingerprint: string): Promise<Result> {
   const { error } = await seo({ action: "unmute", siteId, fingerprint })
   return done(error, "Unmuted.")
+}
+
+/* ── IndexNow ─────────────────────────────────────────────────────────────────────────────── */
+
+async function indexnow(body: Record<string, unknown>): Promise<Result> {
+  const { data, error } = await seo<{ message: string }>(body)
+  return done(error, data?.message ?? "Done.")
+}
+
+export async function indexnowSubmit(siteId: string, urls: string): Promise<Result> {
+  return indexnow({ action: "indexnow_submit", siteId, urls: urls.split(/[\s,]+/).filter(Boolean) })
+}
+
+export async function indexnowRetry(siteId: string, urls?: string[]): Promise<Result> {
+  return indexnow({ action: "indexnow_retry", siteId, urls: urls ?? [] })
+}
+
+export async function indexnowScan(siteId: string): Promise<Result> {
+  return indexnow({ action: "indexnow_scan", siteId })
 }

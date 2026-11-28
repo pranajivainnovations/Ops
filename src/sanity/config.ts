@@ -4,6 +4,7 @@ import { visionTool } from "@sanity/vision"
 
 import type { SchemaTypeDefinition } from "sanity"
 
+import { indexNowActions } from "./indexnow"
 import { CROSSFRIEND, PRANAJIVA, SANITY_API_VERSION, type BrandConfig } from "./env"
 import { crossfriendSchemaTypes, pranajivaSchemaTypes } from "./schemas"
 
@@ -25,7 +26,7 @@ const ENTRY_TYPES = ["article", "remedy", "practice"]
  * not error — it produces a Studio that loads once and then navigates to URLs that do not exist, so
  * it must match the route segment exactly.
  */
-function brandConfig(brand: BrandConfig, schemaTypes: SchemaTypeDefinition[]): WorkspaceOptions {
+function brandConfig(brand: BrandConfig, schemaTypes: SchemaTypeDefinition[], seoSite: string): WorkspaceOptions {
   return defineConfig({
     name: brand.projectId,
     title: brand.title,
@@ -42,6 +43,9 @@ function brandConfig(brand: BrandConfig, schemaTypes: SchemaTypeDefinition[]): W
       visionTool({ defaultApiVersion: SANITY_API_VERSION }),
     ],
     document: {
+      /* Publish, Unpublish and Delete also tell IndexNow which page changed (sanity/indexnow.ts).
+         `seoSite` is the site's slug in OPS → Search & AI; a site without an IndexNow key ignores it. */
+      actions: indexNowActions(seoSite),
       /* "Open preview" points at the live article rather than a Studio preview pane. There is no
          preview route on either storefront yet, and a link to a page that does not exist is worse
          than no link — so this resolves to the published URL, which is exactly what an editor
@@ -65,5 +69,5 @@ function brandConfig(brand: BrandConfig, schemaTypes: SchemaTypeDefinition[]): W
   }) as WorkspaceOptions
 }
 
-export const crossfriendConfig = brandConfig(CROSSFRIEND, crossfriendSchemaTypes)
-export const pranajivaConfig = brandConfig(PRANAJIVA, pranajivaSchemaTypes)
+export const crossfriendConfig = brandConfig(CROSSFRIEND, crossfriendSchemaTypes, "crossfriend")
+export const pranajivaConfig = brandConfig(PRANAJIVA, pranajivaSchemaTypes, "pranajiva")

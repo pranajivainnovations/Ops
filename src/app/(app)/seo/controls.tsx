@@ -5,7 +5,17 @@ import { useEffect, useState, useTransition } from "react"
 
 import type { SiteSettings } from "@/lib/seo/monitor"
 
-import { muteFinding, runSite, saveSite, setSiteEnabled, unmuteFinding, type Result } from "./monitor-actions"
+import {
+  indexnowRetry,
+  indexnowScan,
+  indexnowSubmit,
+  muteFinding,
+  runSite,
+  saveSite,
+  setSiteEnabled,
+  unmuteFinding,
+  type Result,
+} from "./monitor-actions"
 
 export const btn =
   "rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:opacity-50"
@@ -125,6 +135,7 @@ export function SiteSettingsForm({
     privatePaths: lines(s.privatePaths ?? ["/account", "/cart", "/checkout"]),
     ignorePaths: lines(s.ignorePaths ?? ["/api/", "/_next/"]),
     listingPaths: lines(s.listingPaths ?? []),
+    indexnowKey: s.indexnowKey ?? "",
   })
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }))
@@ -154,6 +165,7 @@ export function SiteSettingsForm({
         {field("Website address", "baseUrl", "The homepage, https://…", { required: true })}
         {field("Sitemap address", "sitemapUrl", "Leave empty for /sitemap.xml on the website.")}
         {field("Merchant feed address", "feedUrl", "Optional. Google Shopping XML feed to check against the product pages.")}
+        {field("IndexNow key", "indexnowKey", "Optional. Turns on IndexNow: new, changed and removed pages are sent to Bing within minutes. The site must serve /<key>.txt containing only the key.", { maxLength: 128 })}
         {field("Product page pattern", "productPath", "Optional. Which paths are product pages, e.g. ^/shop/[^/]+$ — enables product checks.")}
         <div className="grid grid-cols-2 gap-4">
           {field("Pages per run", "maxPages", "10–2,000.", { type: "number", min: 10, max: 2000 })}
@@ -182,6 +194,66 @@ export function SiteSettingsForm({
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className={btn} disabled={pending}>
           {pending ? "Saving…" : site ? "Save settings" : "Add site"}
+        </button>
+        <Note result={result} />
+      </div>
+    </form>
+  )
+}
+
+/* ── IndexNow ─────────────────────────────────────────────────────────────────────────────── */
+
+export function IndexNowScan({ siteId }: { siteId: string }) {
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button type="button" className={btn} disabled={pending} onClick={() => start(async () => setResult(await indexnowScan(siteId)))}>
+        {pending ? "Checking…" : "Check sitemap now"}
+      </button>
+      <Note result={result} />
+    </span>
+  )
+}
+
+export function IndexNowRetry({ siteId, url, label }: { siteId: string; url?: string; label?: string }) {
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        className={ghost}
+        disabled={pending}
+        onClick={() => start(async () => setResult(await indexnowRetry(siteId, url ? [url] : undefined)))}
+      >
+        {pending ? "Sending…" : (label ?? "Retry")}
+      </button>
+      <Note result={result} />
+    </span>
+  )
+}
+
+export function IndexNowSubmit({ siteId, baseUrl }: { siteId: string; baseUrl: string }) {
+  const [pending, start] = useTransition()
+  const [urls, setUrls] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        start(async () => {
+          const r = await indexnowSubmit(siteId, urls)
+          setResult(r)
+          if (r.ok) setUrls("")
+        })
+      }}
+    >
+      <textarea value={urls} onChange={(e) => setUrls(e.target.value)} rows={4} className={box} placeholder={`${baseUrl}/shop/…  or  /knowledge/…  — one per line`} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={btn} disabled={pending || !urls.trim()}>
+          {pending ? "Sending…" : "Submit these pages"}
         </button>
         <Note result={result} />
       </div>
