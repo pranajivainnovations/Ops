@@ -10,10 +10,14 @@ import {
   geoAddPrompt,
   geoAddVersion,
   geoCancel,
+  geoDeleteKey,
+  geoSaveKey,
   geoPreview,
   geoRun,
   geoSaveSettings,
   geoTogglePrompt,
+  type KeyEvent,
+  type KeyStatus,
   type Preview,
   type Result,
   type RunOptions,
@@ -435,7 +439,139 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
         </button>
         <Note result={result} />
       </div>
-      <p className="text-[11px] text-slate-500">API keys are never entered here. They are set on the server (GEO_OPENAI_API_KEY) by the owner.</p>
+      <p className="text-[11px] text-slate-500">API keys are not part of these settings — see “API keys” below.</p>
     </form>
+  )
+}
+
+/**
+ * API keys, per provider. The server's own key (GEO_*_API_KEY in its .env) always wins; a key
+ * entered here is the stand-in until that is set. Entered once, sealed on the backend, never shown
+ * again — only its last four characters.
+ */
+const CHECK: Record<string, [string, string]> = {
+  ready: ["Ready", "text-emerald-700"],
+  restricted_ready: ["Ready (restricted key)", "text-emerald-700"],
+  no_responses_permission: ["Needs Responses API permission", "text-rose-700"],
+  unchecked: ["Not checked", "text-amber-700"],
+}
+
+const fmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })
+
+export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: KeyEvent[]; people: Record<string, string> }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const usable = keys.filter((k) => k.usable)
+  const [provider, setProvider] = useState(usable[0]?.provider ?? keys[0]?.provider ?? "openai")
+  const [key, setKey] = useState("")
+  const [result, setResult] = useState<(Result & { warning?: string }) | null>(null)
+  const who = (id: string | null) => (id ? (people[id] ?? "someone") : "—")
+  return (
+    <div className="space-y-4">
+      <ul className="divide-y divide-slate-100 text-xs">
+        {keys.map((k) => (
+          <li key={k.provider} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              <b className="text-slate-900">{k.label}</b>
+              {!k.usable && <span className="ml-2 text-[11px] text-slate-400">used from Sprint 2</span>}
+            </span>
+            <span className="flex items-center gap-3 text-[11px]">
+              {k.source === "env" && <span className="text-emerald-700">Server key in use · ends {k.last4 || "…"}</span>}
+              {k.source === "ops" && (
+                <span title={k.checkNote ?? undefined}>
+                  Key entered in OPS · ends {k.last4 || "…"} · {who(k.savedBy)}
+                  {k.checkStatus && <b className={`ml-1 ${CHECK[k.checkStatus]?.[1] ?? ""}`}>· {CHECK[k.checkStatus]?.[0] ?? k.checkStatus}</b>}
+                </span>
+              )}
+              {k.source === "none" && (
+                <span className={k.unreadable ? "text-rose-700" : "text-slate-500"}>{k.unreadable ? "Stored key unreadable — enter it again" : "No key"}</span>
+              )}
+              {k.source === "ops" && (
+                <button
+                  type="button"
+                  className="font-semibold text-slate-500 hover:text-rose-700"
+                  disabled={pending}
+                  onClick={() => {
+                    if (confirm(`Remove the ${k.label} key entered in OPS?`))
+                      start(async () => {
+                        setResult(await geoDeleteKey(k.provider))
+                        router.refresh()
+                      })
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid gap-3 sm:grid-cols-[200px_1fr_auto] sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault()
+          start(async () => {
+            const r = await geoSaveKey(provider, key)
+            setResult(r)
+            if (r.ok) {
+              setKey("")
+              router.refresh()
+            }
+          })
+        }}
+      >
+        <label className="block">
+          <span className={label}>Provider</span>
+          <select value={provider} onChange={(e) => setProvider(e.target.value)} className={box}>
+            {keys.map((k) => (
+              <option key={k.provider} value={k.provider}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={label}>API key</span>
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder="Paste the key from the provider's GEO project"
+            className={`${box} font-mono`}
+          />
+        </label>
+        <button type="submit" className={btn} disabled={pending || key.trim().length < 20}>
+          {pending ? "Saving…" : "Save key"}
+        </button>
+      </form>
+      <Note result={result} />
+      {result?.warning && <p className="max-w-2xl rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{result.warning}</p>}
+      {keys.some((k) => k.source === "ops" && k.checkStatus === "no_responses_permission") && !result?.warning && (
+        <p className="max-w-2xl rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{keys.find((k) => k.checkStatus === "no_responses_permission")?.checkNote}</p>
+      )}
+      <p className="text-[11px] text-slate-500">
+        Checked on save with two calls that cannot be billed (listing models, and an empty Responses request). A restricted key works as long as it has the
+        Responses API permission; “List models” is not needed.
+      </p>
+      {events.length > 0 && (
+        <details className="text-[11px] text-slate-600">
+          <summary className="cursor-pointer font-semibold">Key history ({events.length})</summary>
+          <ul className="mt-1 space-y-0.5 tabular-nums">
+            {events.map((e, i) => (
+              <li key={i}>
+                {fmt.format(new Date(e.at))} · {keys.find((k) => k.provider === e.provider)?.label ?? e.provider} key ending {e.last4 || "…"} {e.action} by {who(e.actor)}
+                {e.checkStatus ? ` · ${CHECK[e.checkStatus]?.[0] ?? e.checkStatus}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="text-[11px] text-slate-500">
+        Stored encrypted on the backend and never shown again. When a key is later added to the server&apos;s .env (e.g. GEO_OPENAI_API_KEY), that one is
+        used and this one can be removed. Use a key from a separate GEO project with its own spending limit — not the Cake Studio or Instagram key.
+      </p>
+    </div>
   )
 }

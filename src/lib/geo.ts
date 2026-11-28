@@ -307,3 +307,15 @@ export async function loadGeoCompetitors(siteId: string): Promise<GeoCompetitor[
   const { rows } = await getDbPool().query(`SELECT id, name, domains, status, evidence FROM geo.competitors WHERE site_id = $1 ORDER BY name`, [siteId])
   return rows
 }
+
+/** OPS operator names for "saved by" lines; ids that are not OPS users stay unnamed. */
+export async function loadOpsPeople(ids: Array<string | null>): Promise<Record<string, string>> {
+  const uuids = [...new Set(ids.filter((x): x is string => !!x && /^[0-9a-f-]{36}$/i.test(x)))]
+  if (!uuids.length) return {}
+  try {
+    const { rows } = await getDbPool().query(`SELECT id, COALESCE(NULLIF(name, ''), email) AS name FROM baker_network.ops_users WHERE id = ANY($1::uuid[])`, [uuids])
+    return Object.fromEntries(rows.map((r) => [r.id, r.name]))
+  } catch {
+    return {}
+  }
+}

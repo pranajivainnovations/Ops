@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation"
 
-import { geoReady, loadGeoCompetitors, type GeoSettings } from "@/lib/geo"
+import { geoReady, loadGeoCompetitors, loadOpsPeople, type GeoSettings } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
-import { GeoSettingsForm } from "../controls"
+import { geoKeyStatus } from "../actions"
+import { ApiKeys, GeoSettingsForm } from "../controls"
 import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
@@ -17,13 +18,19 @@ export default async function GeoSettingsPage({ params }: { params: Promise<{ sl
   if (!site) notFound()
   const base = `/seo/${site.slug}`
   const geo = ((site.settings as Record<string, unknown>).geo ?? {}) as GeoSettings
-  const competitors = await loadGeoCompetitors(site.id)
+  const [competitors, keys] = await Promise.all([loadGeoCompetitors(site.id), geoKeyStatus()])
+  const people = await loadOpsPeople([...(keys.keys ?? []).map((k) => k.savedBy), ...(keys.events ?? []).map((e) => e.actor)])
 
   return (
     <div className="space-y-6 p-6">
       <GeoNav base={base} active="settings" />
       <section className="max-w-4xl rounded-xl border border-slate-200 bg-white p-5">
         <GeoSettingsForm siteId={site.id} settings={geo} />
+      </section>
+
+      <section className="max-w-4xl space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">API keys</h3>
+        {keys.error ? <p className="text-xs text-rose-700">{keys.error}</p> : <ApiKeys keys={keys.keys!} events={keys.events ?? []} people={people} />}
       </section>
 
       <section className="max-w-4xl space-y-3 rounded-xl border border-slate-200 bg-white p-5">

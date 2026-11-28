@@ -114,6 +114,50 @@ export async function geoTogglePrompt(siteId: string, promptId: string, active: 
   return { ok: active ? "Included in runs." : "Left out of runs. Its history is kept." }
 }
 
+export interface KeyStatus {
+  provider: string
+  label: string
+  env: string
+  usable: boolean
+  source: "env" | "ops" | "none"
+  last4: string
+  savedAt: string | null
+  savedBy: string | null
+  unreadable: boolean
+  checkStatus: string | null
+  checkNote: string | null
+}
+
+export interface KeyEvent {
+  provider: string
+  action: "saved" | "replaced" | "removed"
+  last4: string
+  checkStatus: string | null
+  actor: string
+  at: string
+}
+
+export async function geoKeyStatus(): Promise<{ keys?: KeyStatus[]; events?: KeyEvent[]; error?: string }> {
+  const { data, error } = await geo<{ keys: KeyStatus[]; events: KeyEvent[] }>({ action: "key_status" })
+  return error ? { error } : { keys: data!.keys, events: data!.events }
+}
+
+/** The key goes to the backend once, is sealed there, and never comes back — only its last four. */
+export async function geoSaveKey(provider: string, key: string): Promise<Result & { warning?: string }> {
+  const { data, error } = await geo<{ last4: string; status: string; note: string; replaced: boolean; overriddenByEnv: boolean }>({ action: "key_save", provider, key })
+  if (error) return { error }
+  refresh()
+  const head = `${data!.replaced ? "Replaced" : "Saved"} — ends in ${data!.last4}.${data!.overriddenByEnv ? " The server's own key is still the one in use." : ""}`
+  return data!.status === "no_responses_permission" ? { ok: head, warning: data!.note } : { ok: `${head} ${data!.note}` }
+}
+
+export async function geoDeleteKey(provider: string): Promise<Result> {
+  const { error } = await geo({ action: "key_delete", provider })
+  if (error) return { error }
+  refresh()
+  return { ok: "Removed." }
+}
+
 export async function geoAddPrompt(siteId: string, key: string, category: string, text: string, branded: boolean): Promise<Result> {
   const { error } = await geo({ action: "prompt_add", siteId, key, category, text, branded })
   if (error) return { error }
