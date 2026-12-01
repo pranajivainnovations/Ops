@@ -35,11 +35,16 @@ export interface RunOptions {
   repeats?: number | null
   retryOf?: string
   requestIds?: string[]
+  /** Another engine than the site default, with its exact model name. */
+  provider?: string
+  model?: string
 }
 
 export interface Preview {
   ok: boolean
   blockers: string[]
+  /** Not blocking, but shown before confirming (e.g. a cost ceiling the engine cannot enforce). */
+  warnings: string[]
   trigger: "manual" | "retry"
   provider: string
   model: string

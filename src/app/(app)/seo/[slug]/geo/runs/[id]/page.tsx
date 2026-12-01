@@ -58,7 +58,17 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
             Limits: {config.maxOutputTokens} output tokens, {config.maxSearchCalls} searches, {Math.round(config.timeoutMs / 1000)} s timeout, {config.maxAttempts} attempts on
             rate limits · country {config.country} · caps {usd(config.runCapUsd)} per run, {usd(config.monthlyCapUsd)} per month
           </p>
-          <p>Web search: {config.searchMode === "required" ? "required" : "engine decides"}</p>
+          <p>
+            Web search: {config.searchNotForceable ? "observed only — this engine cannot be made to search" : config.searchMode === "required" ? "required" : "engine decides"}
+          </p>
+          {config.capabilities && (
+            <p className="text-[11px] text-slate-500">
+              Engine limits (docs read {config.capabilities.checkedOn}): location {config.capabilities.location};{" "}
+              {config.capabilities.searchCeilingEnforced ? "searches capped per answer" : "searches cannot be capped"};{" "}
+              {config.capabilities.searchCountReported ? "billed searches reported" : "billed searches not reported (charged at the assumed maximum)"};{" "}
+              {config.capabilities.citationIdentity === "domain" ? "sources identified by domain (redirect links kept, never opened)" : "sources identified by URL"}.
+            </p>
+          )}
           <p className="text-[11px] text-slate-500">
             Instruction ({config.instruction?.version}): “{config.instruction?.text}”
           </p>

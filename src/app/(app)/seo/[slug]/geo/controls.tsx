@@ -61,6 +61,8 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
   const [which, setWhich] = useState<"all" | "some">("all")
   const [keys, setKeys] = useState("PJ-01, PJ-07, PJ-17")
   const [repeats, setRepeats] = useState("")
+  const [engine, setEngine] = useState("")
+  const [engineModel, setEngineModel] = useState("")
   const [preview, setPreview] = useState<Preview | null>(null)
   const [tokenFor, setTokenFor] = useState<string>("")
   const [result, setResult] = useState<Result | null>(null)
@@ -71,6 +73,7 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
       : {
           keys: which === "some" ? keys.split(/[\s,]+/).filter(Boolean) : undefined,
           repeats: repeats ? Number(repeats) : null,
+          ...(engine ? { provider: engine, model: engineModel.trim() } : {}),
         }
 
   const doPreview = () =>
@@ -118,6 +121,27 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
               aria-label="Repeats per question"
             />
           </label>
+          <label className="flex items-center gap-2">
+            Engine
+            <select
+              value={engine}
+              onChange={(e) => (setEngine(e.target.value), setEngineModel(e.target.value === "gemini" ? "gemini-3.5-flash-lite" : e.target.value === "openai" ? "gpt-4.1-mini" : ""), setPreview(null))}
+              className="rounded-lg border border-slate-200 px-2 py-1 text-[11px]"
+              aria-label="Engine"
+            >
+              <option value="">Site default</option>
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Gemini</option>
+            </select>
+            {engine && (
+              <input
+                value={engineModel}
+                onChange={(e) => (setEngineModel(e.target.value), setPreview(null))}
+                className="w-44 rounded-lg border border-slate-200 px-2 py-1 font-mono text-[11px]"
+                aria-label="Model"
+              />
+            )}
+          </label>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -141,6 +165,13 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
             This month ({preview.month.slice(0, 7)}): {usd(preview.monthHeld)} held of {usd(preview.monthlyCap)} → up to {usd(preview.monthHeld + preview.maxCost)} after this run. Per-run cap{" "}
             {usd(preview.runCap)}.
           </p>
+          {preview.warnings?.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-5 text-amber-800">
+              {preview.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
           {preview.blockers.length > 0 && (
             <ul className="list-disc space-y-0.5 pl-5 text-rose-700">
               {preview.blockers.map((b) => (
@@ -317,8 +348,11 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
     brandDomains: lines(s.brandDomains),
     brandAliases: lines(s.brandAliases),
   })
-  const pk = `${f.provider}:${f.model}`
+  /* The price being edited: any engine and model, not only the default one. */
+  const [pt, setPt] = useState({ provider: s.provider ?? "openai", model: s.model ?? "gpt-4.1-mini" })
+  const pk = `${pt.provider}:${pt.model.trim()}`
   const existing = s.prices?.[pk]
+  const [approved, setApproved] = useState<string[]>(s.approvedProviders ?? ["openai"])
   const [p, setP] = useState({
     input: String(existing?.input ?? ""),
     output: String(existing?.output ?? ""),
@@ -326,6 +360,7 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
     searchBlockTokens: String(existing?.searchBlockTokens ?? 0),
     checkedOn: existing?.checkedOn ?? "",
     source: existing?.source ?? "",
+    assumedMaxSearchQueries: String(existing?.assumedMaxSearchQueries ?? ""),
   })
   const [inUsage, setInUsage] = useState(Boolean(existing?.searchTokensInUsage))
   const loadPrice = (key: string) => {
@@ -338,6 +373,7 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
       searchBlockTokens: String(e?.searchBlockTokens ?? 0),
       checkedOn: e?.checkedOn ?? "",
       source: e?.source ?? "",
+      assumedMaxSearchQueries: String(e?.assumedMaxSearchQueries ?? ""),
     })
   }
 
@@ -369,6 +405,7 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
                 perSearchCall: Number(p.perSearchCall),
                 searchBlockTokens: Number(p.searchBlockTokens || 0),
                 ...(inUsage ? { searchTokensInUsage: true } : {}),
+                ...(p.assumedMaxSearchQueries.trim() ? { assumedMaxSearchQueries: Number(p.assumedMaxSearchQueries) } : {}),
                 checkedOn: p.checkedOn,
                 source: p.source,
               }
@@ -390,6 +427,7 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
             brandDomains: split(f.brandDomains),
             brandAliases: split(f.brandAliases),
             prices: { ...(s.prices ?? {}), ...(price ? { [pk]: price } : {}) },
+            approvedProviders: approved,
           })
           setResult(r)
           if (r.ok) router.refresh()
@@ -406,18 +444,16 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
           <span className={label}>Provider</span>
           <select
             value={f.provider}
-            onChange={(e) => {
-              setF({ ...f, provider: e.target.value })
-              loadPrice(`${e.target.value}:${f.model}`)
-            }}
+            onChange={(e) => setF({ ...f, provider: e.target.value })}
             className={box}
           >
             <option value="openai">OpenAI (key: GEO_OPENAI_API_KEY)</option>
+            <option value="gemini">Google Gemini (key: GEO_GEMINI_API_KEY)</option>
             <option value="fake">Fake — local testing only</option>
           </select>
-          <span className="mt-1 block text-[11px] text-slate-500">Gemini, Claude and Perplexity arrive in Sprint 2.</span>
+          <span className="mt-1 block text-[11px] text-slate-500">The default engine for “Run now”. Another can be chosen per run.</span>
         </label>
-        {field("Model", "model", "As the provider names it, e.g. gpt-4.1-mini.", { onBlur: () => loadPrice(pk) })}
+        {field("Model", "model", "As the provider names it, e.g. gpt-4.1-mini.")}
         {field("Repeats per question", "repeats", "1–5. A question can override it.", { inputMode: "numeric" })}
         <label className="block">
           <span className={label}>Web search</span>
@@ -449,8 +485,50 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
         </label>
       </div>
 
+      <fieldset className="space-y-2 rounded-lg border border-slate-200 p-4">
+        <legend className="px-1 text-xs font-bold text-slate-900">Engines approved for runs</legend>
+        {[
+          ["openai", "OpenAI"],
+          ["gemini", "Google Gemini — search cannot be forced or capped; needs an assumed search maximum on its price"],
+        ].map(([id, name]) => (
+          <label key={id} className="flex items-start gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={approved.includes(id)}
+              onChange={(e) => setApproved(e.target.checked ? [...approved, id] : approved.filter((x) => x !== id))}
+            />
+            <span>{name}</span>
+          </label>
+        ))}
+        <p className="text-[11px] text-slate-500">
+          Having a key is not approval. An engine runs only when it is ticked here, has a key, and has a current price. Nothing runs on a schedule.
+        </p>
+      </fieldset>
+
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
         <legend className="px-1 text-xs font-bold text-slate-900">Price for {pk}</legend>
+        <div className="flex flex-wrap items-end gap-3 text-xs">
+          <label className="block">
+            <span className={label}>Engine</span>
+            <select
+              value={pt.provider}
+              onChange={(e) => {
+                setPt({ ...pt, provider: e.target.value })
+                loadPrice(`${e.target.value}:${pt.model.trim()}`)
+              }}
+              className={box}
+            >
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Gemini</option>
+              <option value="fake">Fake</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className={label}>Model</span>
+            <input value={pt.model} onChange={(e) => setPt({ ...pt, model: e.target.value })} onBlur={() => loadPrice(pk)} className={box} />
+          </label>
+        </div>
         <div className="grid gap-4 sm:grid-cols-3">
           {priceField("Input, $ per 1M tokens", "input", "", { inputMode: "decimal" })}
           {priceField("Output, $ per 1M tokens", "output", "", { inputMode: "decimal" })}
@@ -458,6 +536,12 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
           {priceField("Search block (input tokens per call)", "searchBlockTokens", "8,000 for OpenAI mini models; 0 if already in usage.", { inputMode: "numeric" })}
           {priceField("Checked on", "checkedOn", "YYYY-MM-DD — the day you read the price page.", { placeholder: "2026-11-29" })}
           {priceField("Where", "source", "The page the prices came from.")}
+          {priceField(
+            "Assumed max searches per answer",
+            "assumedMaxSearchQueries",
+            "Engines that cannot be capped (Gemini): each answer is reserved and charged at this many searches. Leave empty for OpenAI.",
+            { inputMode: "numeric" }
+          )}
         </div>
         <label className="flex items-start gap-2 text-xs text-slate-700">
           <input type="checkbox" className="mt-0.5" checked={inUsage} onChange={(e) => setInUsage(e.target.checked)} />

@@ -16,6 +16,8 @@ export interface GeoPrice {
   searchBlockTokens: number
   /** Confirmed by a bill: the provider's reported input tokens already include the search block. */
   searchTokensInUsage?: boolean
+  /** Engines that cannot be capped (Gemini): searches each answer is reserved and charged at. */
+  assumedMaxSearchQueries?: number
   checkedOn: string
   source: string
 }
@@ -38,6 +40,8 @@ export interface GeoSettings {
   brandAliases?: string[]
   prices?: Record<string, GeoPrice>
   searchMode?: "required" | "auto"
+  /** Engines approved for runs (having a key is not approval). */
+  approvedProviders?: string[]
 }
 
 export type BrandEntity = "brand" | "other" | "unclear"
