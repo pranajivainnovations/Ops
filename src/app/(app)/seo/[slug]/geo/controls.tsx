@@ -11,13 +11,16 @@ import {
   geoAddScreenshots,
   geoAddVersion,
   geoCaptureClose,
+  geoCaptureNoAnswer,
   geoCaptureSave,
   geoCaptureStart,
   geoCaptureVoid,
   geoCancel,
+  geoCorrectMarket,
   geoDeleteKey,
   geoSaveKey,
   geoPreview,
+  geoReconAdd,
   geoReviewBrand,
   geoRun,
   geoSaveSettings,
@@ -324,8 +327,10 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
     checkedOn: existing?.checkedOn ?? "",
     source: existing?.source ?? "",
   })
+  const [inUsage, setInUsage] = useState(Boolean(existing?.searchTokensInUsage))
   const loadPrice = (key: string) => {
     const e = s.prices?.[key]
+    setInUsage(Boolean(e?.searchTokensInUsage))
     setP({
       input: String(e?.input ?? ""),
       output: String(e?.output ?? ""),
@@ -358,7 +363,15 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
         e.preventDefault()
         start(async () => {
           const price = p.input || p.output || p.perSearchCall
-            ? { input: Number(p.input), output: Number(p.output), perSearchCall: Number(p.perSearchCall), searchBlockTokens: Number(p.searchBlockTokens || 0), checkedOn: p.checkedOn, source: p.source }
+            ? {
+                input: Number(p.input),
+                output: Number(p.output),
+                perSearchCall: Number(p.perSearchCall),
+                searchBlockTokens: Number(p.searchBlockTokens || 0),
+                ...(inUsage ? { searchTokensInUsage: true } : {}),
+                checkedOn: p.checkedOn,
+                source: p.source,
+              }
             : undefined
           const r = await geoSaveSettings(siteId, {
             enabled: f.enabled,
@@ -446,7 +459,16 @@ export function GeoSettingsForm({ siteId, settings }: { siteId: string; settings
           {priceField("Checked on", "checkedOn", "YYYY-MM-DD — the day you read the price page.", { placeholder: "2026-11-29" })}
           {priceField("Where", "source", "The page the prices came from.")}
         </div>
-        <p className="text-[11px] text-slate-500">No price, no run: each run stores the price it used, with this date.</p>
+        <label className="flex items-start gap-2 text-xs text-slate-700">
+          <input type="checkbox" className="mt-0.5" checked={inUsage} onChange={(e) => setInUsage(e.target.checked)} />
+          <span>
+            The provider&apos;s bill confirms its reported input tokens already include the search block (cost-v2). Tick only after reconciling a real bill; until then OPS
+            keeps counting the block on top, which can only overstate.
+          </span>
+        </label>
+        <p className="text-[11px] text-slate-500">
+          No price, no run: each run stores the price it used, with this date. A price checked more than 120 days ago blocks new runs until it is checked again.
+        </p>
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -719,9 +741,25 @@ export function CaptureForm({ siteId, runId, questionKey, base, appLabel }: { si
           </select>
         </label>
       </div>
-      <label className="flex items-center gap-2 text-xs text-slate-700">
-        <input type="checkbox" name="sourcesShown" defaultChecked /> The app listed its sources
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className={label}>Sources</span>
+          <select name="sourcesStatus" defaultValue="complete" className={box}>
+            <option value="complete">The app listed sources — all copied below</option>
+            <option value="none">The app showed no sources (a real zero)</option>
+            <option value="incomplete">Some sources could not be copied</option>
+          </select>
+          <span className="mt-1 block text-[11px] text-slate-500">An incomplete list is left out of the citation rate rather than counted as zero.</span>
+        </label>
+        <label className="block">
+          <span className={label}>Was the answer for India?</span>
+          <select name="market" defaultValue="unknown" className={box}>
+            <option value="in">Yes — Indian shops, ₹ prices or India named</option>
+            <option value="elsewhere">No — another country (e.g. US shops, $ prices)</option>
+            <option value="unknown">Can&apos;t tell</option>
+          </select>
+        </label>
+      </div>
       <label className="block">
         <span className={label}>Sources it cited — one per line, title then link</span>
         <textarea name="sources" rows={5} className={`${box} font-mono`} placeholder={"PranaJiva Herbal Hair Wash — https://pranajiva.in/shop/…\nNat Habit https://nathabit.in/…"} />
@@ -832,5 +870,142 @@ export function CloseCapture({ siteId, runId }: { siteId: string; runId: string 
       </button>
       <Note result={result} />
     </span>
+  )
+}
+
+/** The app gave nothing measurable for this question: recorded as a coverage gap, never as zero visibility. */
+export function CaptureNoAnswer({ siteId, runId, questionKey }: { siteId: string; runId: string; questionKey: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [reason, setReason] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="What did the app do instead? e.g. asked to sign in"
+        className="w-80 rounded-lg border border-slate-200 px-2 py-1 text-[11px]"
+      />
+      <button
+        type="button"
+        className={ghost}
+        disabled={pending || !reason.trim()}
+        onClick={() =>
+          start(async () => {
+            const r = await geoCaptureNoAnswer(siteId, runId, questionKey, reason)
+            setResult(r)
+            if (r.ok) router.refresh()
+          })
+        }
+      >
+        No usable answer
+      </button>
+      <Note result={result} />
+    </div>
+  )
+}
+
+/** Correct whether a captured answer was for India. The recorded value stays; the correction counts. */
+export function MarketCorrect({ siteId, requestId, current }: { siteId: string; requestId: string; current: string | null }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [value, setValue] = useState<"in" | "elsewhere" | "unknown">(current === "in" || current === "elsewhere" ? current : "unknown")
+  const [reason, setReason] = useState("")
+  const [result, setResult] = useState<Result | null>(null)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select value={value} onChange={(e) => setValue(e.target.value as typeof value)} className="rounded-lg border border-slate-200 px-2 py-1 text-[11px]">
+        <option value="in">For India</option>
+        <option value="elsewhere">Not for India</option>
+        <option value="unknown">Can&apos;t tell</option>
+      </select>
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What shows it? e.g. US stores, $ prices" className="w-64 rounded-lg border border-slate-200 px-2 py-1 text-[11px]" />
+      <button
+        type="button"
+        className={ghost}
+        disabled={pending || !reason.trim() || value === current}
+        onClick={() =>
+          start(async () => {
+            const r = await geoCorrectMarket(siteId, requestId, value, reason)
+            setResult(r)
+            if (r.ok) router.refresh()
+          })
+        }
+      >
+        Record market
+      </button>
+      <Note result={result} />
+    </div>
+  )
+}
+
+/** The provider's own figure for a period, typed from its usage page or invoice. Kept as entered. */
+export function ReconForm({ siteId }: { siteId: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [f, setF] = useState({ provider: "openai", periodStart: "", periodEnd: "", periodTz: "UTC", amountUsd: "", searchCalls: "", provenance: "", note: "" })
+  const [result, setResult] = useState<Result | null>(null)
+  const input = (k: keyof typeof f, title: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="block">
+      <span className={label}>{title}</span>
+      <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={box} {...props} />
+    </label>
+  )
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        start(async () => {
+          const r = await geoReconAdd(siteId, {
+            provider: f.provider,
+            periodStart: f.periodStart,
+            periodEnd: f.periodEnd,
+            periodTz: f.periodTz === "Asia/Kolkata" ? "Asia/Kolkata" : "UTC",
+            amountUsd: f.amountUsd.trim(),
+            searchCalls: f.searchCalls.trim() === "" ? null : Number(f.searchCalls),
+            provenance: f.provenance,
+            note: f.note,
+          })
+          setResult(r)
+          if (r.ok) {
+            setF({ ...f, amountUsd: "", searchCalls: "", note: "" })
+            router.refresh()
+          }
+        })
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block">
+          <span className={label}>Provider</span>
+          <select value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value })} className={box}>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Gemini</option>
+            <option value="perplexity">Perplexity</option>
+            <option value="anthropic">Anthropic</option>
+          </select>
+        </label>
+        {input("periodStart", "From", { type: "date", required: true })}
+        {input("periodEnd", "To", { type: "date", required: true })}
+        <label className="block">
+          <span className={label}>Days counted in</span>
+          <select value={f.periodTz} onChange={(e) => setF({ ...f, periodTz: e.target.value })} className={box}>
+            <option value="UTC">UTC (OpenAI&apos;s export)</option>
+            <option value="Asia/Kolkata">India time</option>
+          </select>
+        </label>
+        {input("amountUsd", "Billed, US$ (as on the bill, all decimals)", { inputMode: "decimal", required: true, placeholder: "0.3603788" })}
+        {input("searchCalls", "Web searches billed (optional)", { inputMode: "numeric", placeholder: "4" })}
+        {input("provenance", "Where the figure comes from", { required: true, placeholder: "Usage export downloaded 2 Dec" })}
+      </div>
+      {input("note", "Note (optional)", { placeholder: "e.g. the console rounds to the cent; times are UTC" })}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={btn} disabled={pending}>
+          {pending ? "Saving…" : "Record the provider's figure"}
+        </button>
+        <Note result={result} />
+      </div>
+    </form>
   )
 }

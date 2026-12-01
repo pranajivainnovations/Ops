@@ -80,19 +80,128 @@ export interface Rate {
   pct: number | null
 }
 
-export interface Metrics {
+/** One block of brand and citation numbers. review, other meaning and absent are counts, never folded into a rate. */
+export interface MetricBlock {
+  mention: Rate
+  citation: Rate
+  review: number
+  otherMeaning: number
+  absent: number
+}
+
+/** As computed by the backend (services/geo/metrics.ts, metrics-v2). */
+export interface Metrics extends MetricBlock {
+  version: string
+  asOf: string
   planned: number
   usable: number
   coverage: Rate
-  mention: Rate
-  citation: Rate
-  branded: { mention: Rate; citation: Rate; review: number; otherMeaning: number }
-  nonBranded: { mention: Rate; citation: Rate; review: number; otherMeaning: number }
+  branded: MetricBlock
+  nonBranded: MetricBlock
   search: Rate
   searchUnknown: number
-  review: number
-  otherMeaning: number
+  protocolMismatch: number
+  marketElsewhere: number
+  marketUnknown: number
   gaps: Record<string, number>
+  byCategory: Record<string, MetricBlock & { usable: number; search: Rate }>
+}
+
+export interface CostReconciliation {
+  status: "reconciled" | "provisional"
+  matched: "cost-v2" | "cost-v1" | null
+  entryId: string | null
+  billed: string | null
+  difference: number | null
+  reason: string | null
+}
+
+export interface RunCosts {
+  reserved: number
+  held: number
+  recordedV1: number | null
+  provisionalV2: number | null
+  reconciliation: CostReconciliation
+  metered: number
+  unmetered: number
+  searchCalls: number
+  inputTokens: number
+  outputTokens: number
+}
+
+export interface CompareColumn {
+  key: string
+  label: string
+  kind: "api" | "app"
+  runId: string | null
+  reason: string | null
+  at: string | null
+  model: string | null
+  searchMode: string | null
+  market: string | null
+  promptSet: string | null
+  questions: number
+  metrics: Metrics | null
+  costs: RunCosts | null
+  limitations: string[]
+}
+
+export interface Reconciliation {
+  id: string
+  provider: string
+  periodStart: string
+  periodEnd: string
+  periodTz: "UTC" | "Asia/Kolkata"
+  /** Exactly as entered, full precision. */
+  billed: string
+  billedSearchCalls: number | null
+  provenance: string
+  note: string | null
+  enteredBy: string
+  enteredAt: string
+  current: boolean
+  ops: { recordedV1: number; provisionalV2: number; searchCalls: number; requests: number }
+  match: "v2" | "v1" | "none"
+  difference: number | null
+}
+
+export async function geoCosts(siteId: string, runId: string): Promise<{ costs?: RunCosts; error?: string }> {
+  const { data, error } = await geo<RunCosts>({ action: "costs", siteId, runId })
+  return error ? { error } : { costs: data! }
+}
+
+export async function geoCompare(siteId: string): Promise<{ columns?: CompareColumn[]; error?: string }> {
+  const { data, error } = await geo<{ columns: CompareColumn[] }>({ action: "compare", siteId })
+  return error ? { error } : { columns: data!.columns }
+}
+
+export async function geoReconList(siteId: string): Promise<{ entries?: Reconciliation[]; error?: string }> {
+  const { data, error } = await geo<{ entries: Reconciliation[] }>({ action: "recon_list", siteId })
+  return error ? { error } : { entries: data!.entries }
+}
+
+export async function geoReconAdd(
+  siteId: string,
+  entry: { provider: string; periodStart: string; periodEnd: string; periodTz: "UTC" | "Asia/Kolkata"; amountUsd: string; searchCalls: number | null; provenance: string; note: string }
+): Promise<Result> {
+  const { error } = await geo({ action: "recon_add", siteId, ...entry })
+  if (error) return { error }
+  refresh()
+  return { ok: "Recorded. It is kept as entered; a correction is a new entry." }
+}
+
+export async function geoCaptureNoAnswer(siteId: string, runId: string, key: string, reason: string): Promise<Result> {
+  const { error } = await geo({ action: "capture_none", siteId, runId, key, reason })
+  if (error) return { error }
+  refresh()
+  return { ok: "Recorded as no usable answer: a coverage gap, not zero visibility." }
+}
+
+export async function geoCorrectMarket(siteId: string, requestId: string, value: "in" | "elsewhere" | "unknown", reason: string): Promise<Result> {
+  const { error } = await geo({ action: "market_correct", siteId, requestId, value, reason })
+  if (error) return { error }
+  refresh()
+  return { ok: "Market recorded. The captured answer itself is unchanged." }
 }
 
 /** A person's verdict on whether an answer names the brand. Recorded with who and when; the latest counts. */
@@ -238,7 +347,8 @@ export async function geoCaptureSave(form: FormData): Promise<Result & { request
     model: String(form.get("model") ?? ""),
     observedAt,
     searched: searched === "yes" ? true : searched === "no" ? false : null,
-    sourcesShown: form.get("sourcesShown") === "on",
+    sourcesStatus: String(form.get("sourcesStatus") ?? "complete"),
+    market: String(form.get("market") ?? "unknown"),
     sources: String(form.get("sources") ?? ""),
     note: String(form.get("note") ?? ""),
   })

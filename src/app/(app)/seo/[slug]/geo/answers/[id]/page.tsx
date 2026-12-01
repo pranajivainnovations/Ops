@@ -5,8 +5,8 @@ import { APP_LABEL, geoReady, loadGeoAnswer, loadOpsPeople, type GeoCitation } f
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { when } from "../../../../ui"
-import { AddScreenshots, BrandReview, VoidCapture } from "../../controls"
-import { BrandVerdict, GeoNav, StateChip, Yes, usd } from "../../ui"
+import { AddScreenshots, BrandReview, MarketCorrect, VoidCapture } from "../../controls"
+import { BrandVerdict, GeoNav, MarketChip, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -18,11 +18,25 @@ export const dynamic = "force-dynamic"
 
 const safeHref = (u: string) => (/^https?:\/\//i.test(u) ? u : null)
 
-function Cite({ c }: { c: GeoCitation }) {
+/** One URL (as tidied for counting), however many times it occurs; the raw link of the first occurrence. */
+function group(cs: GeoCitation[]): Array<GeoCitation & { times: number }> {
+  const out = new Map<string, GeoCitation & { times: number }>()
+  for (const c of cs) {
+    const g = out.get(c.url)
+    if (g) g.times++
+    else out.set(c.url, { ...c, times: 1 })
+  }
+  return [...out.values()]
+}
+
+const FIELD: Record<string, string> = { brand_entity: "Brand verdict", capture: "Capture", market: "Market" }
+
+function Cite({ c }: { c: GeoCitation & { times?: number } }) {
   const href = safeHref(c.rawUrl)
   return (
     <li className="flex flex-wrap items-baseline gap-2 text-[11px]">
       {c.owned && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">own site</span>}
+      {c.times && c.times > 1 ? <span className="text-[10px] font-semibold text-slate-500">{c.times}×</span> : null}
       {href ? (
         <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="break-all font-mono text-slate-700 underline">
           {c.url.replace(/^https:\/\//, "")}
@@ -46,8 +60,13 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
   const app = a.mode === "app" ? (APP_LABEL[a.provider] ?? a.provider) : null
   const base = `/seo/${site.slug}`
   const inline = a.citations.filter((c) => c.kind === "inline")
-  const sources = a.citations.filter((c) => c.kind === "source")
-  const links = a.citations.filter((c) => c.kind === "text_link")
+  const cited = group(inline)
+  const citedUrls = new Set(cited.map((c) => c.url))
+  /* Retrieved but never cited: a URL that is cited never appears here. */
+  const retrievedOnly = group(a.citations.filter((c) => c.kind === "source" && !citedUrls.has(c.url)))
+  const retrievedAll = new Set(a.citations.filter((c) => c.kind === "source").map((c) => c.url)).size
+  const links = group(a.citations.filter((c) => c.kind === "text_link" && !citedUrls.has(c.url)))
+  const mismatch = a.mode === "api" && a.searchMode === "required" && ["succeeded", "partial"].includes(a.state) && a.searchObserved !== true
   const text = a.answer ?? ""
   const m = a.brandMatch && text.normalize("NFKC") === text ? a.brandMatch : null
 
@@ -84,6 +103,11 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
             : ""}
           {a.providerRequestId ? ` · provider ID ${a.providerRequestId}` : ""}
         </p>
+        {mismatch && (
+          <p className="text-amber-700">
+            Search was required for this run, but this answer shows none. It is kept as received and left out of the brand and citation rates (protocol mismatch).
+          </p>
+        )}
         {a.error && <p className="text-rose-700">{a.error}</p>}
         {a.instruction && <p className="text-[11px] text-slate-500">Sent with the instruction ({a.instruction.version}): “{a.instruction.text}”</p>}
       </section>
@@ -95,6 +119,31 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
             Seen in {app} at {when(a.observedAt)} by {people[a.observer ?? ""] ?? "someone"} · stored {when(a.finishedAt)}
           </p>
           {a.captureNote && <p>Note: {a.captureNote}</p>}
+          <p>
+            Sources:{" "}
+            {a.sourcesStatus === "none"
+              ? "the app showed none (counted as a real zero)"
+              : a.sourcesStatus === "incomplete"
+                ? "not all could be copied — left out of the citation rate"
+                : a.sourcesStatus === "complete"
+                  ? "all copied"
+                  : "not recorded (captured before 2 Dec 2026)"}{" "}
+            · For India: <MarketChip market={a.market} />
+            {a.market !== a.marketRecorded ? <span className="text-[11px] text-slate-500"> (recorded as {a.marketRecorded ?? "not recorded"}, corrected)</span> : null}
+          </p>
+          {a.state !== "cancelled" && <MarketCorrect siteId={site.id} requestId={a.id} current={a.market} />}
+          {a.corrections.some((c) => c.field !== "brand_entity") && (
+            <ul className="space-y-0.5 text-[11px]">
+              {a.corrections
+                .filter((c) => c.field !== "brand_entity")
+                .map((c, i) => (
+                  <li key={i} className="tabular-nums">
+                    {when(c.at)} · {FIELD[c.field] ?? c.field}: {c.from ?? "—"} → <b>{c.to}</b> by {people[c.actor] ?? "someone"}
+                    {c.reason ? ` — “${c.reason}”` : ""}
+                  </li>
+                ))}
+            </ul>
+          )}
           <p className="break-all font-mono text-[11px] text-slate-500">SHA-256 of the answer text: {a.answerSha256}</p>
           {a.attachments.length > 0 && (
             <div className="flex flex-wrap gap-3">
@@ -148,18 +197,23 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
                 {a.brandSignals.ownInText ? " · own domain in the text" : ""}
                 {a.brandSignals.brandWords.length ? ` · company words: ${a.brandSignals.brandWords.join(", ")}` : ""}
                 {a.brandSignals.conceptWords.length ? ` · concept words: ${a.brandSignals.conceptWords.join(", ")}` : ""}
+                {a.brandSignals.hedged ? ` · ${a.brandSignals.hedged} as a question or guess` : ""}
+                {a.brandSignals.unrelated?.length ? ` · points at: ${a.brandSignals.unrelated.join(", ")}` : ""}
               </span>
             )}
           </p>
-          {a.corrections.length > 0 && (
+          {a.brandSignals?.span && <p className="max-w-3xl text-[11px] text-slate-500">Deciding sentence: “{a.brandSignals.span}”</p>}
+          {a.corrections.some((c) => c.field === "brand_entity") && (
             <ul className="space-y-0.5 text-[11px]">
-              {a.corrections.map((c, i) => (
-                <li key={i} className="tabular-nums">
-                  {when(c.at)} · changed from {c.from ?? "—"} to <b>{c.to}</b> by {people[c.actor] ?? "someone"}
-                  {c.reason ? ` — “${c.reason}”` : ""}
-                  {i === 0 ? " (counts)" : ""}
-                </li>
-              ))}
+              {a.corrections
+                .filter((c) => c.field === "brand_entity")
+                .map((c, i) => (
+                  <li key={i} className="tabular-nums">
+                    {when(c.at)} · changed from {c.from ?? "—"} to <b>{c.to}</b> by {people[c.actor] ?? "someone"}
+                    {c.reason ? ` — “${c.reason}”` : ""}
+                    {i === 0 ? " (counts)" : ""}
+                  </li>
+                ))}
             </ul>
           )}
           <BrandReview siteId={site.id} requestId={a.id} current={a.brandEntity} />
@@ -169,17 +223,23 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
 
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="text-xs font-bold text-slate-900">Cited in the answer ({inline.length})</h3>
-          <p className="text-[11px] text-slate-500">What the citation rate counts.</p>
-          <ul className="mt-2 space-y-1">{inline.map((c, i) => <Cite key={`i${i}`} c={c} />)}</ul>
+          <h3 className="text-xs font-bold text-slate-900">
+            Cited in the answer ({cited.length} {cited.length === 1 ? "URL" : "URLs"}
+            {inline.length > cited.length ? `, ${inline.length} citations` : ""})
+          </h3>
+          <p className="text-[11px] text-slate-500">What the citation rate counts. Repeats of the same page are counted once.</p>
+          <ul className="mt-2 space-y-1">{cited.map((c, i) => <Cite key={`i${i}`} c={c} />)}</ul>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="text-xs font-bold text-slate-900">Found by the search, not cited ({sources.length})</h3>
-          <p className="text-[11px] text-slate-500">Read by the engine; not a citation.</p>
-          <ul className="mt-2 space-y-1">{sources.map((c, i) => <Cite key={`s${i}`} c={c} />)}</ul>
+          <h3 className="text-xs font-bold text-slate-900">Retrieved, not cited ({retrievedOnly.length})</h3>
+          <p className="text-[11px] text-slate-500">
+            Read by the search and never cited. {retrievedAll} {retrievedAll === 1 ? "URL was" : "URLs were"} retrieved in all; the cited ones are listed on the left only.
+          </p>
+          <ul className="mt-2 space-y-1">{retrievedOnly.map((c, i) => <Cite key={`s${i}`} c={c} />)}</ul>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-xs font-bold text-slate-900">Other links in the text ({links.length})</h3>
+          <p className="text-[11px] text-slate-500">Typed into the answer, not marked as a citation.</p>
           <ul className="mt-2 space-y-1">{links.map((c, i) => <Cite key={`l${i}`} c={c} />)}</ul>
         </div>
       </section>

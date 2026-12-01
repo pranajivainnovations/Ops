@@ -14,6 +14,8 @@ export interface GeoPrice {
   output: number
   perSearchCall: number
   searchBlockTokens: number
+  /** Confirmed by a bill: the provider's reported input tokens already include the search block. */
+  searchTokensInUsage?: boolean
   checkedOn: string
   source: string
 }
@@ -39,6 +41,18 @@ export interface GeoSettings {
 }
 
 export type BrandEntity = "brand" | "other" | "unclear"
+
+/**
+ * One brand verdict for every screen: the backend's geo.effective_entity view (latest correction,
+ * else the automatic verdict). A captured answer's market: the latest correction, else as recorded.
+ */
+const EFFECTIVE_ENTITY = `(SELECT e.entity FROM geo.effective_entity e WHERE e.request_id = r.id)`
+const EFFECTIVE_MARKET = `COALESCE((SELECT c.to_value FROM geo.corrections c WHERE c.request_id = r.id AND c.site_id = r.site_id AND c.field = 'market'
+  ORDER BY c.at DESC, c.id DESC LIMIT 1), r.market, 'unknown')`
+
+export type SourcesStatus = "complete" | "none" | "incomplete"
+export type Market = "in" | "elsewhere" | "unknown"
+export const MARKET_LABEL: Record<Market, string> = { in: "India", elsewhere: "Not India", unknown: "Not recorded" }
 
 export const APP_LABEL: Record<string, string> = {
   chatgpt: "ChatGPT",
@@ -90,6 +104,14 @@ export interface GeoRequestRow {
   retryOf: string | null
   model: string
   observedAt: string | null
+  /** Distinct URLs cited inline (inline counts every occurrence). */
+  citedUrls: number
+  /** Retrieved by the search and never cited. */
+  retrievedOnly: number
+  /** A required-search API answer that shows no search: kept out of the rates. */
+  protocolMismatch: boolean
+  sourcesStatus: SourcesStatus | null
+  market: Market | null
 }
 
 export interface GeoCitation {
@@ -182,9 +204,13 @@ export async function loadGeoRun(
   const { rows: cfg } = await db.query(`SELECT config, prompts FROM geo.runs WHERE id = $1 AND site_id = $2`, [runId, siteId])
   const { rows: reqs } = await db.query(
     `SELECT r.id, p.key, v.version, v.text, v.branded, r.replicate, r.state, r.attempts, r.reserved_cost, r.actual_cost, r.brand_mentioned,
-            r.error, r.retry_of, r.search_observed, r.model, r.observed_at, COALESCE((SELECT c.to_value FROM geo.corrections c WHERE c.request_id = r.id AND c.site_id = r.site_id AND c.field = 'brand_entity' ORDER BY c.at DESC LIMIT 1), r.brand_entity) AS brand_entity,
+            r.error, r.retry_of, r.search_observed, r.model, r.observed_at, r.mode, r.sources_status, ${EFFECTIVE_ENTITY} AS brand_entity,
+            CASE WHEN r.mode = 'app' THEN ${EFFECTIVE_MARKET} END AS market,
             COUNT(c.*) FILTER (WHERE c.kind = 'inline')::int AS inline,
+            COUNT(DISTINCT c.url) FILTER (WHERE c.kind = 'inline')::int AS cited_urls,
             COUNT(c.*) FILTER (WHERE c.kind = 'source')::int AS sources,
+            COUNT(DISTINCT c.url) FILTER (WHERE c.kind = 'source' AND NOT EXISTS (
+              SELECT 1 FROM geo.citations x WHERE x.request_id = r.id AND x.site_id = r.site_id AND x.kind = 'inline' AND x.url = c.url))::int AS retrieved_only,
             COALESCE(BOOL_OR(c.kind = 'inline' AND c.owned), false) AS cites_own
        FROM geo.requests r
        JOIN geo.prompt_versions v ON v.id = r.prompt_version_id AND v.site_id = r.site_id
@@ -195,6 +221,7 @@ export async function loadGeoRun(
       ORDER BY p.key, r.replicate`,
     [runId, siteId]
   )
+  const required = cfg[0].config?.searchMode === "required"
   return {
     run: mapRun(rows[0]),
     config: cfg[0].config,
@@ -220,6 +247,11 @@ export async function loadGeoRun(
       retryOf: r.retry_of,
       model: r.model,
       observedAt: r.observed_at?.toISOString?.() ?? r.observed_at ?? null,
+      citedUrls: r.cited_urls,
+      retrievedOnly: r.retrieved_only,
+      protocolMismatch: r.mode === "api" && required && ["succeeded", "partial"].includes(r.state) && r.search_observed !== true,
+      sourcesStatus: r.sources_status,
+      market: r.market,
     })),
   }
 }
@@ -246,9 +278,23 @@ export interface GeoAnswer {
   /** Effective verdict (a person's correction wins) and the automatic one, with its evidence. */
   brandEntity: BrandEntity | null
   autoEntity: BrandEntity | null
-  brandSignals: { occurrences: number; ownCited: boolean; ownInText: boolean; brandWords: string[]; conceptWords: string[] } | null
+  brandSignals: {
+    occurrences: number
+    ownCited: boolean
+    ownInText: boolean
+    brandWords: string[]
+    conceptWords: string[]
+    hedged?: number
+    unrelated?: string[]
+    span?: string
+  } | null
   extractorVersion: string | null
-  corrections: Array<{ from: string | null; to: string; reason: string | null; actor: string; at: string }>
+  /** Every correction of this answer (verdict, void, market), newest first. */
+  corrections: Array<{ field: string; from: string | null; to: string; reason: string | null; actor: string; at: string }>
+  sourcesStatus: SourcesStatus | null
+  /** The market as recorded, and as it counts (a correction wins). */
+  marketRecorded: Market | null
+  market: Market | null
   searchMode: "required" | "auto"
   mode: "api" | "app"
   runStatus: string
@@ -272,7 +318,7 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
   const db = getDbPool()
   const { rows } = await db.query(
     `SELECT r.*, p.key, v.version, v.text, v.branded, u.config->'instruction' AS instruction, u.config->>'searchMode' AS search_mode, u.status AS run_status,
-            COALESCE((SELECT c.to_value FROM geo.corrections c WHERE c.request_id = r.id AND c.site_id = r.site_id AND c.field = 'brand_entity' ORDER BY c.at DESC LIMIT 1), r.brand_entity) AS effective_entity
+            ${EFFECTIVE_ENTITY} AS effective_entity, CASE WHEN r.mode = 'app' THEN ${EFFECTIVE_MARKET} END AS effective_market
        FROM geo.requests r
        JOIN geo.prompt_versions v ON v.id = r.prompt_version_id AND v.site_id = r.site_id
        JOIN geo.prompts p ON p.id = v.prompt_id AND p.site_id = v.site_id
@@ -287,7 +333,7 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
     [requestId, siteId]
   )
   const { rows: corr } = await db.query(
-    `SELECT from_value, to_value, reason, actor, at FROM geo.corrections WHERE request_id = $1 AND site_id = $2 ORDER BY at DESC`,
+    `SELECT field, from_value, to_value, reason, actor, at FROM geo.corrections WHERE request_id = $1 AND site_id = $2 ORDER BY at DESC, id DESC`,
     [requestId, siteId]
   )
   const { rows: att } = await db.query(
@@ -318,7 +364,10 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
     autoEntity: r.brand_entity,
     brandSignals: r.brand_signals,
     extractorVersion: r.extractor_version,
-    corrections: corr.map((c) => ({ from: c.from_value, to: c.to_value, reason: c.reason, actor: c.actor, at: iso(c.at)! })),
+    corrections: corr.map((c) => ({ field: c.field, from: c.from_value, to: c.to_value, reason: c.reason, actor: c.actor, at: iso(c.at)! })),
+    sourcesStatus: r.sources_status,
+    marketRecorded: r.market,
+    market: r.effective_market,
     searchMode: r.search_mode === "required" ? "required" : "auto",
     mode: r.mode === "app" ? "app" : "api",
     runStatus: r.run_status,

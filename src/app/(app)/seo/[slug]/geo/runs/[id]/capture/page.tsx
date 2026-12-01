@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { APP_LABEL, geoReady, loadGeoRun } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
-import { CaptureForm } from "../../../controls"
+import { CaptureForm, CaptureNoAnswer } from "../../../controls"
 import { GeoNav } from "../../../ui"
 
 export const dynamic = "force-dynamic"
@@ -39,6 +39,13 @@ export default async function GeoCapturePage({ params, searchParams }: { params:
       </section>
       <section className="max-w-4xl rounded-xl border border-slate-200 bg-white p-5">
         <CaptureForm siteId={site.id} runId={id} questionKey={prompt.key} base={base} appLabel={app} />
+      </section>
+      <section className="max-w-4xl space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
+        <h3 className="text-xs font-bold text-slate-900">{app} gave no usable answer?</h3>
+        <p className="text-[11px] text-slate-500">
+          A sign-in wall, an error or a blank is recorded as a coverage gap — it is never counted as {site.name} not being mentioned.
+        </p>
+        <CaptureNoAnswer siteId={site.id} runId={id} questionKey={prompt.key} />
       </section>
     </div>
   )

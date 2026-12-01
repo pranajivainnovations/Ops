@@ -8,7 +8,7 @@ import { RefreshWhileRunning } from "../../controls"
 import { when } from "../../ui"
 import { geoMetrics, geoPreview } from "./actions"
 import { CaptureStart, RunPanel } from "./controls"
-import { GeoNav, RateValue, RunChip, stateLabel, usd } from "./ui"
+import { GeoNav, MetricsNote, RateValue, RunChip, stateLabel, usd } from "./ui"
 
 export const dynamic = "force-dynamic"
 
@@ -74,7 +74,7 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
 
       <section className="space-y-3">
         <h3 className="text-xs font-bold text-slate-900">
-          Latest API run{" "}
+          Latest API run — the provider&apos;s API, not its consumer app{" "}
           {latest && (
             <span className="font-normal text-slate-500">
               — {when(latest.createdAt)} · {latest.provider} {latest.model} ·{" "}
@@ -129,7 +129,7 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
               <p className="mt-1 text-[11px] text-slate-500">An inline citation to an own domain. Retrieved-but-not-cited pages do not count.</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Branded questions</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Branded questions (API)</p>
               <p className="mt-1">
                 Mentioned <RateValue rate={metrics.metrics.branded.mention} />
               </p>
@@ -144,8 +144,10 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
             </div>
           </div>
         )}
+        {metrics?.metrics && <MetricsNote m={metrics.metrics} />}
         <p className="text-[11px] text-slate-500">
-          API answers can differ from what the ChatGPT app shows the same question. N/A means there was nothing to count, not zero.
+          These are API numbers only. What the ChatGPT, Gemini or other apps show is under “Consumer apps” below, counted separately. N/A means there was nothing to count, not
+          zero.
         </p>
       </section>
 
@@ -160,7 +162,7 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
         </div>
         {appMetrics.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-xs">
+            <table className="w-full min-w-[820px] text-xs">
               <thead className="text-left text-[11px] uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="py-1 pr-3">App</th>
@@ -168,7 +170,9 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
                   <th className="py-1 pr-3">Captured</th>
                   <th className="py-1 pr-3">Non-branded mentioned</th>
                   <th className="py-1 pr-3">Non-branded cited</th>
-                  <th className="py-1 pr-3">Branded mentioned</th>
+                  <th className="py-1 pr-3">Branded recognised</th>
+                  <th className="py-1 pr-3">Still to review</th>
+                  <th className="py-1 pr-3">Not for India</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -195,9 +199,14 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
                         <td className="py-2 pr-3">
                           <RateValue rate={m.branded.mention} />
                         </td>
+                        <td className="py-2 pr-3">{m.review ? <b className="text-rose-700">{m.review}</b> : <span className="text-slate-400">0</span>}</td>
+                        <td className="py-2 pr-3">
+                          {m.marketElsewhere ? <b className="text-amber-700">{m.marketElsewhere}</b> : <span className="text-slate-400">0</span>}
+                          {m.marketUnknown ? <span className="ml-1 text-[11px] text-slate-500">({m.marketUnknown} not recorded)</span> : null}
+                        </td>
                       </>
                     ) : (
-                      <td colSpan={4} className="py-2 pr-3 text-slate-400">
+                      <td colSpan={6} className="py-2 pr-3 text-slate-400">
                         Nothing captured yet
                       </td>
                     )}

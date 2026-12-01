@@ -1,16 +1,17 @@
 import Link from "next/link"
 
-import type { BrandEntity, RequestState, RunStatus } from "@/lib/geo"
+import { MARKET_LABEL, type BrandEntity, type Market, type RequestState, type RunStatus } from "@/lib/geo"
 
-import type { Rate } from "./actions"
+import type { Metrics, Rate, RunCosts } from "./actions"
 
 /** Display pieces shared by the GEO screens. Server-safe (no hooks). */
 
 export const usd = (v: number | null | undefined) => (v == null ? "—" : `$${v.toFixed(Math.abs(v) < 1 ? 4 : 2)}`)
 
-export function GeoNav({ base, active }: { base: string; active: "overview" | "questions" | "settings" | "run" | "answer" }) {
+export function GeoNav({ base, active }: { base: string; active: "overview" | "compare" | "questions" | "settings" | "run" | "answer" }) {
   const tabs: Array<[typeof active, string, string]> = [
     ["overview", "Overview & runs", `${base}/geo`],
+    ["compare", "Compare", `${base}/geo/compare`],
     ["questions", "Questions", `${base}/geo/questions`],
     ["settings", "Settings", `${base}/geo/settings`],
   ]
@@ -87,4 +88,68 @@ export function BrandVerdict({ entity, keyword }: { entity: BrandEntity | null; 
   if (entity === "other") return <span className="text-amber-700" title="The name appears, but means something else">Other meaning</span>
   if (entity === "unclear") return <span className="font-semibold text-rose-700" title="Not counted until reviewed">Review</span>
   return <span className="text-slate-500">No</span>
+}
+
+/**
+ * What sits behind a set of numbers: the counts that are never folded into a rate, and which
+ * calculation produced them, as of when.
+ */
+export function MetricsNote({ m }: { m: Metrics }) {
+  const parts = [
+    m.review ? `${m.review} to review` : null,
+    m.otherMeaning ? `${m.otherMeaning} another meaning` : null,
+    m.absent ? `${m.absent} not naming the brand` : null,
+    m.protocolMismatch ? `${m.protocolMismatch} did not search although required (left out of the rates)` : null,
+    m.marketElsewhere ? `${m.marketElsewhere} not for India` : null,
+  ].filter(Boolean)
+  return (
+    <p className="text-[11px] text-slate-500">
+      {parts.length ? `${parts.join(" · ")}. ` : ""}
+      Counted by {m.version}, as of {new Date(m.asOf).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
+    </p>
+  )
+}
+
+export function MarketChip({ market }: { market: Market | null }) {
+  if (!market) return <span className="text-slate-400">—</span>
+  const tone = market === "in" ? "text-emerald-700" : market === "elsewhere" ? "font-semibold text-amber-700" : "text-slate-500"
+  return <span className={tone}>{MARKET_LABEL[market]}</span>
+}
+
+/** A run's cost, every figure labelled for what it is. Nothing here is the provider's bill. */
+export function CostLines({ c }: { c: RunCosts }) {
+  return (
+    <div className="space-y-0.5 tabular-nums">
+      <p>
+        Reserved before sending: <b>{usd(c.reserved)}</b> · counted against the budget now: <b>{usd(c.held)}</b>
+      </p>
+      {c.metered > 0 && (
+        <p>
+          Recorded by OPS (cost-v1): <b>{usd(c.recordedV1)}</b> · without the search block counted twice (cost-v2): <b>{usd(c.provisionalV2)}</b>{" "}
+          <ReconChip r={c.reconciliation} />
+        </p>
+      )}
+      <p className="text-[11px] text-slate-500">
+        {c.metered} answers with metered usage{c.unmetered ? `, ${c.unmetered} without (their reservation is kept as the cost)` : ""} · {c.inputTokens.toLocaleString("en-IN")} input +{" "}
+        {c.outputTokens.toLocaleString("en-IN")} output tokens · {c.searchCalls} {c.searchCalls === 1 ? "search" : "searches"}.{" "}
+        {c.reconciliation.status === "reconciled"
+          ? `Matches the provider's bill of $${c.reconciliation.billed} (${c.reconciliation.matched}).`
+          : `${c.reconciliation.reason ?? ""} Provider bills go under Settings → Billing reconciliation.`}{" "}
+        The budget keeps counting cost-v1 until the price is marked as confirmed; reservations are unchanged.
+      </p>
+    </div>
+  )
+}
+
+/** Whether a provider bill confirms OPS's calculated cost. Unmatched stays provisional. */
+export function ReconChip({ r }: { r: { status: "reconciled" | "provisional"; matched: string | null; reason: string | null } }) {
+  return r.status === "reconciled" ? (
+    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200" title={`Matches the provider's bill (${r.matched})`}>
+      Reconciled
+    </span>
+  ) : (
+    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200" title={r.reason ?? ""}>
+      Provisional
+    </span>
+  )
 }

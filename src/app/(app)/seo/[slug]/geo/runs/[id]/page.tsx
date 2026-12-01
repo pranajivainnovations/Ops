@@ -6,9 +6,9 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { RefreshWhileRunning } from "../../../../controls"
 import { when } from "../../../../ui"
-import { geoMetrics } from "../../actions"
+import { geoCosts, geoMetrics } from "../../actions"
 import { CancelRun, CloseCapture, RunPanel } from "../../controls"
-import { BrandVerdict, GeoNav, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
+import { BrandVerdict, CostLines, GeoNav, MarketChip, MetricsNote, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -24,7 +24,10 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
   const base = `/seo/${site.slug}`
   if (run.trigger === "capture") return <CaptureSession site={site} base={base} run={run} config={config} prompts={data.prompts} requests={requests} />
   const active = run.status === "queued" || run.status === "running"
-  const { metrics, error } = active ? { metrics: null, error: null } : await geoMetrics(site.id, run.id)
+  const [{ metrics, error }, { costs }] = await Promise.all([
+    active ? Promise.resolve({ metrics: null, error: null }) : geoMetrics(site.id, run.id),
+    active ? Promise.resolve({ costs: null }) : geoCosts(site.id, run.id),
+  ])
   const retryable = requests.filter((r) => ["failed", "uncertain", "skipped", "cancelled"].includes(r.state))
   const uncertain = requests.filter((r) => r.state === "uncertain")
 
@@ -46,6 +49,7 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
           <p className="tabular-nums">
             {config.provider} · {config.model} · {run.planned} {run.planned === 1 ? "request" : "requests"} · cost held <b>{run.cost == null ? "—" : usd(run.cost)}</b> of {usd(run.maxCost)} reserved
           </p>
+          {costs && <CostLines c={costs} />}
           <p className="tabular-nums">
             Price used ({config.price?.key}): ${config.price?.input}/M input · ${config.price?.output}/M output · ${config.price?.perSearchCall} per 1k searches
             {config.price?.searchBlockTokens ? ` + ${config.price.searchBlockTokens} input tokens per search` : ""} · checked {config.price?.checkedOn}
@@ -108,6 +112,9 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
               </p>
             )}
           </div>
+          <div className="sm:col-span-2 lg:col-span-5">
+            <MetricsNote m={metrics} />
+          </div>
         </section>
       )}
 
@@ -131,7 +138,7 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
               <th className="px-3 py-2">Searched</th>
               <th className="px-3 py-2">Brand</th>
               <th className="px-3 py-2">Site cited</th>
-              <th className="px-3 py-2">Citations / sources</th>
+              <th className="px-3 py-2" title="Distinct cited URLs (every occurrence) · retrieved by the search but never cited">Cited · retrieved only</th>
               <th className="px-3 py-2 text-right">Cost</th>
             </tr>
           </thead>
@@ -153,13 +160,19 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
                 </td>
                 <td className="px-3 py-2">
                   <Yes value={r.searchObserved} />
+                  {r.protocolMismatch && (
+                    <p className="text-[10px] font-semibold text-amber-700" title="Search was required but this answer shows none. It is kept, and left out of the rates.">
+                      required, not shown
+                    </p>
+                  )}
                 </td>
                 <td className="px-3 py-2">
                   <BrandVerdict entity={r.brandEntity} keyword={r.brandMentioned} />
                 </td>
                 <td className="px-3 py-2">{r.brandMentioned == null ? <span className="text-slate-400">—</span> : <Yes value={r.citesOwn} />}</td>
                 <td className="px-3 py-2 text-slate-600">
-                  {r.inline} / {r.sources}
+                  {r.citedUrls}
+                  {r.inline > r.citedUrls ? ` (${r.inline}×)` : ""} · {r.retrievedOnly}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {r.actualCost != null ? usd(r.actualCost) : <span className="text-slate-500">held {usd(r.reservedCost)}</span>}
@@ -194,6 +207,7 @@ async function CaptureSession({
   const voided = requests.filter((r) => r.state === "cancelled")
   const open = run.status === "running"
   const { metrics, error } = live.length ? await geoMetrics(site.id, run.id) : { metrics: null, error: null }
+  const answered = live.filter((r) => r.state !== "skipped")
   const people = await loadOpsPeople([run.createdBy])
   return (
     <div className="space-y-6 p-6">
@@ -204,7 +218,8 @@ async function CaptureSession({
             {app} app — captured by hand <RunChip status={open ? "running" : run.status} />
           </h2>
           <p className="tabular-nums">
-            Started {when(run.createdAt)} by {people[run.createdBy ?? ""] ?? "someone"} · {live.length} of {prompts.length} questions captured · nothing sent, nothing spent
+            Started {when(run.createdAt)} by {people[run.createdBy ?? ""] ?? "someone"} · {answered.length} of {prompts.length} questions captured
+            {live.length > answered.length ? `, ${live.length - answered.length} with no usable answer` : ""} · nothing sent, nothing spent
           </p>
           {config.note && <p>Session: {config.note}</p>}
           <p className="text-[11px] text-slate-500">
@@ -250,11 +265,14 @@ async function CaptureSession({
               </p>
             )}
           </div>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <MetricsNote m={metrics} />
+          </div>
         </section>
       )}
 
       <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[820px] text-xs">
+        <table className="w-full min-w-[900px] text-xs">
           <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-3 py-2">Question</th>
@@ -263,6 +281,8 @@ async function CaptureSession({
               <th className="px-3 py-2">Searched</th>
               <th className="px-3 py-2">Brand</th>
               <th className="px-3 py-2">Site cited</th>
+              <th className="px-3 py-2">Sources</th>
+              <th className="px-3 py-2">For India?</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 align-top tabular-nums">
@@ -277,7 +297,14 @@ async function CaptureSession({
                     <span className="ml-1 text-[10px] font-semibold uppercase text-slate-400">{p.branded ? "branded" : ""}</span>
                     <p className="text-slate-600">{p.text}</p>
                   </td>
-                  {r ? (
+                  {r && r.state === "skipped" ? (
+                    <td colSpan={7} className="px-3 py-2 text-slate-600">
+                      <Link href={`${base}/geo/answers/${r.id}`} className="font-semibold text-slate-800 underline-offset-2 hover:underline">
+                        No usable answer
+                      </Link>{" "}
+                      — {r.error?.replace(/^No usable answer:\s*/, "")} <span className="text-[11px] text-slate-500">(a coverage gap, not zero visibility)</span>
+                    </td>
+                  ) : r ? (
                     <>
                       <td className="whitespace-nowrap px-3 py-2">
                         <Link href={`${base}/geo/answers/${r.id}`} className="font-semibold text-slate-800 underline-offset-2 hover:underline">
@@ -294,9 +321,21 @@ async function CaptureSession({
                       <td className="px-3 py-2">
                         <Yes value={r.citesOwn} />
                       </td>
+                      <td className="px-3 py-2 text-slate-600">
+                        {r.sourcesStatus === "incomplete" ? (
+                          <span className="text-amber-700">incomplete</span>
+                        ) : r.sourcesStatus === "none" ? (
+                          "none shown"
+                        ) : (
+                          `${r.citedUrls} cited`
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        <MarketChip market={r.market} />
+                      </td>
                     </>
                   ) : (
-                    <td colSpan={5} className="px-3 py-2">
+                    <td colSpan={7} className="px-3 py-2">
                       {open ? (
                         <Link href={`${base}/geo/runs/${run.id}/capture?key=${p.key}`} className="font-semibold text-sky-700 underline">
                           Capture answer →
