@@ -84,6 +84,9 @@ export interface GeoRun {
   finishedAt: string | null
   createdBy: string | null
   counts: Partial<Record<RequestState, number>>
+  /** Sprint 3: what the run is for (baseline / weekly are measurements) and the week it observes. Null before the migration. */
+  purpose: string | null
+  observationWindow: string | null
 }
 
 export interface GeoRequestRow {
@@ -160,6 +163,7 @@ export async function geoReady(): Promise<boolean> {
 const RUN_SQL = `
   SELECT u.id, u.status, u.trigger, COALESCE(u.config->>'mode', 'api') AS mode, u.retry_of, u.planned, u.max_cost, u.cost, u.config->>'provider' AS provider, u.config->>'model' AS model,
          u.config->'price'->>'checkedOn' AS price_checked_on, u.created_at, u.started_at, u.finished_at, u.created_by,
+         to_jsonb(u)->>'purpose' AS purpose, to_jsonb(u)->>'observation_window' AS observation_window,
          (SELECT jsonb_object_agg(state, c) FROM (SELECT r.state, COUNT(*)::int AS c FROM geo.requests r WHERE r.run_id = u.id AND r.site_id = u.site_id GROUP BY r.state) s) AS counts
     FROM geo.runs u`
 
@@ -181,6 +185,8 @@ const mapRun = (r: any): GeoRun => ({
   finishedAt: r.finished_at?.toISOString?.() ?? r.finished_at,
   createdBy: r.created_by,
   counts: r.counts ?? {},
+  purpose: r.purpose ?? null,
+  observationWindow: r.observation_window ?? null,
 })
 
 export async function loadGeoRuns(siteId: string, limit = 30): Promise<GeoRun[]> {

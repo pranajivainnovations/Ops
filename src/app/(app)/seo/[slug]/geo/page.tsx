@@ -6,7 +6,8 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { RefreshWhileRunning } from "../../controls"
 import { when } from "../../ui"
-import { geoMetrics, geoPreview } from "./actions"
+import { geoMetrics, geoPreview, type Metrics } from "./actions"
+import { geoTrends } from "./measure-actions"
 import { CaptureStart, RunPanel } from "./controls"
 import { GeoNav, MetricsNote, RateValue, RunChip, stateLabel, usd } from "./ui"
 
@@ -33,10 +34,14 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
     )
 
   const geo = ((site.settings as Record<string, unknown>).geo ?? {}) as GeoSettings
-  const [runs, status, captures] = await Promise.all([loadGeoRuns(site.id), geoPreview(site.id, {}), loadLatestCaptures(site.id)])
-  const latest = runs.find((r) => !["queued", "running"].includes(r.status) && r.trigger === "manual" && r.mode === "api")
+  const [runs, status, captures, trends] = await Promise.all([loadGeoRuns(site.id), geoPreview(site.id, {}), loadLatestCaptures(site.id), geoTrends(site.id)])
+  /* Per engine, the latest VALID observation (a baseline or weekly run with usable answers; retries
+     counted in their slots) — the same definition as Trends. A newer failed run, a smoke test or an
+     exploration never replaces it, and engines are never mixed in one figure. */
+  const latestByEngine = (trends.data?.engines ?? [])
+    .map((e) => ({ provider: e.provider, obs: e.observations.find((o) => o.runId === e.latestValid) ?? null, newer: e.observations.filter((o) => e.latestValid && o.at > (e.observations.find((x) => x.runId === e.latestValid)?.at ?? "")) }))
+    .filter((e) => e.obs)
   const appMetrics = await Promise.all(captures.map(async (c) => ({ run: c, m: (await geoMetrics(site.id, c.id)).metrics })))
-  const metrics = latest ? await geoMetrics(site.id, latest.id) : null
   const active = runs.some((r) => r.mode === "api" && (r.status === "queued" || r.status === "running"))
   const p = status.preview
 
@@ -72,21 +77,30 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
         </div>
       </section>
 
-      <section className="space-y-3">
+      {trends.error && <p className="text-xs text-rose-700">{trends.error}</p>}
+      {!latestByEngine.length && (
+        <section className="space-y-1">
+          <h3 className="text-xs font-bold text-slate-900">Latest API observation</h3>
+          <p className="text-xs text-slate-500">No baseline or weekly observation yet. Smoke tests and explorations are not measurements.</p>
+        </section>
+      )}
+      {latestByEngine.map(({ provider, obs, newer }) => {
+        /* The observation carries the same metrics-v2 shape the run page uses (slots resolved). */
+        const metrics = { metrics: obs!.metrics as unknown as Metrics }
+        return (
+      <section key={provider} className="space-y-3">
         <h3 className="text-xs font-bold text-slate-900">
-          Latest API run — the provider&apos;s API, not its consumer app{" "}
-          {latest && (
-            <span className="font-normal text-slate-500">
-              — {when(latest.createdAt)} · {latest.provider} {latest.model} ·{" "}
-              <Link href={`${base}/geo/runs/${latest.id}`} className="underline">
-                answers
-              </Link>
-            </span>
-          )}
+          {provider === "openai" ? "OpenAI" : provider === "gemini" ? "Gemini" : provider} API — latest observation{" "}
+          <span className="font-normal text-slate-500">
+            — week of {obs!.window} · {obs!.purpose} · {String(obs!.cohort.model)} ·{" "}
+            <Link href={`${base}/geo/runs/${obs!.runId}`} className="underline">
+              answers
+            </Link>
+            {obs!.fromRetry ? ` · ${obs!.fromRetry} answered by a retry` : ""}
+            {newer.length ? ` · a newer observation (${newer.map((n) => `${n.window}, ${n.status}`).join("; ")}) had no usable answers` : ""}
+          </span>
         </h3>
-        {!latest && <p className="text-xs text-slate-500">No finished run yet.</p>}
-        {metrics?.error && <p className="text-xs text-rose-700">{metrics.error}</p>}
-        {metrics?.metrics && (
+        {metrics.metrics && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Coverage</p>
@@ -144,12 +158,18 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
             </div>
           </div>
         )}
-        {metrics?.metrics && <MetricsNote m={metrics.metrics} />}
-        <p className="text-[11px] text-slate-500">
-          These are API numbers only. What the ChatGPT, Gemini or other apps show is under “Consumer apps” below, counted separately. N/A means there was nothing to count, not
-          zero.
-        </p>
+        {metrics.metrics && <MetricsNote m={metrics.metrics} />}
       </section>
+        )
+      })}
+      <p className="text-[11px] text-slate-500">
+        These are API numbers only, one engine at a time. What the ChatGPT, Gemini or other apps show is under “Consumer apps” below, counted separately. N/A means there was
+        nothing to count, not zero. Week-by-week figures are under{" "}
+        <Link href={`${base}/geo/trends`} className="underline">
+          Trends
+        </Link>
+        .
+      </p>
 
       <RunPanel siteId={site.id} base={base} title="Run now" />
 

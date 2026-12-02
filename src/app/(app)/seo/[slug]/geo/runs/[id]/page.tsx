@@ -8,6 +8,7 @@ import { RefreshWhileRunning } from "../../../../controls"
 import { when } from "../../../../ui"
 import { geoCosts, geoMetrics } from "../../actions"
 import { CancelRun, CloseCapture, RunPanel } from "../../controls"
+import { RunPurposeForm } from "../../measure-controls"
 import { BrandVerdict, CostLines, GeoNav, MarketChip, MetricsNote, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
@@ -40,6 +41,15 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
         <div className="space-y-1">
           <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
             Run of {when(run.createdAt)} <RunChip status={run.status} />
+            {run.purpose && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${run.purpose === "baseline" || run.purpose === "weekly" ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-slate-100 text-slate-600 ring-slate-200"}`}
+                title={run.purpose === "baseline" || run.purpose === "weekly" ? "An official observation — in Trends" : "Not a measurement — not in Trends"}
+              >
+                {run.purpose}
+                {run.observationWindow ? ` · week of ${run.observationWindow}` : ""}
+              </span>
+            )}
             {run.trigger === "retry" && run.retryOf && (
               <Link href={`${base}/geo/runs/${run.retryOf}`} className="text-[11px] font-normal text-slate-500 underline">
                 retry of an earlier run
@@ -73,6 +83,14 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
             Instruction ({config.instruction?.version}): “{config.instruction?.text}”
           </p>
           {run.finishedAt && <p className="text-[11px] text-slate-500">Finished {when(run.finishedAt)}</p>}
+          {run.trigger !== "retry" && run.purpose != null && (
+            <div className="space-y-1 pt-1">
+              <p className="text-[11px] text-slate-500">
+                Purpose: only baseline and weekly runs are measurements (Trends, Competitors, Opportunities). Changing it is recorded with your reason.
+              </p>
+              <RunPurposeForm siteId={site.id} runId={run.id} purpose={run.purpose} window={run.observationWindow} />
+            </div>
+          )}
         </div>
         {active && <CancelRun siteId={site.id} runId={run.id} />}
       </section>

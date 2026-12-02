@@ -38,6 +38,10 @@ export interface RunOptions {
   /** Another engine than the site default, with its exact model name. */
   provider?: string
   model?: string
+  /** Sprint 3: exploration (default), smoke or weekly. Only baseline/weekly runs are measurements. */
+  purpose?: string
+  /** The person confirmed a second full run in a week that already has an observation. */
+  allowDuplicate?: boolean
 }
 
 export interface Preview {

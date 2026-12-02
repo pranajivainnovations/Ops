@@ -66,6 +66,8 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
   const [preview, setPreview] = useState<Preview | null>(null)
   const [tokenFor, setTokenFor] = useState<string>("")
   const [result, setResult] = useState<Result | null>(null)
+  const [purpose, setPurpose] = useState("exploration")
+  const [anyway, setAnyway] = useState(false)
 
   const opts = (): RunOptions =>
     retryOf
@@ -74,6 +76,8 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
           keys: which === "some" ? keys.split(/[\s,]+/).filter(Boolean) : undefined,
           repeats: repeats ? Number(repeats) : null,
           ...(engine ? { provider: engine, model: engineModel.trim() } : {}),
+          purpose,
+          allowDuplicate: anyway,
         }
 
   const doPreview = () =>
@@ -142,7 +146,21 @@ export function RunPanel({ siteId, base, retryOf, requestIds, title }: { siteId:
               />
             )}
           </label>
+          <label className="flex items-center gap-2" title="Only baseline and weekly runs are measurements; the weekly schedule creates weekly runs itself">
+            Purpose
+            <select value={purpose} onChange={(e) => (setPurpose(e.target.value), setPreview(null))} className="rounded-lg border border-slate-200 px-2 py-1 text-[11px]" aria-label="Purpose">
+              <option value="exploration">Exploration (not a measurement)</option>
+              <option value="smoke">Smoke test</option>
+              <option value="weekly">This week&apos;s observation</option>
+            </select>
+          </label>
         </div>
+      )}
+      {!retryOf && preview && preview.blockers.some((b) => /run anyway/.test(b)) && (
+        <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+          <input type="checkbox" checked={anyway} onChange={(e) => (setAnyway(e.target.checked), setPreview(null))} className="mt-0.5" />
+          Run anyway — I know this week is already observed; this run costs again and is not counted.
+        </label>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={ghost} disabled={pending} onClick={doPreview}>
