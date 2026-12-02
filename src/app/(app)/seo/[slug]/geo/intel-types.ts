@@ -60,6 +60,8 @@ export interface DiscoveredName {
   marketplace: boolean
   /** list / sentence = rules; ai = proposed by the optional AI extractor. */
   foundBy: string[]
+  /** Suggested from the name and how the answers describe it (rules-v2); null when nothing says. */
+  suggestedKind?: "direct" | "marketplace" | "service" | "publisher" | null
 }
 
 export interface ShareRow {
@@ -162,7 +164,9 @@ export interface ClaimsData {
 export interface OppEvidence {
   answers: Array<{ requestId: string; runId: string; provider: string; mode: string; promptKey: string; excerpt: string; verdict: string | null }>
   sources: Array<{ host: string; label: string; answers: number; urls: string[] }>
-  pages?: Array<{ url: string; title: string | null; matched: string[]; indexable: boolean }>
+  pages?: Array<{ url: string; title: string | null; matched: string[]; indexable: boolean; pageType?: string; confidence?: number }>
+  /** opps-v2: which measurement the task comes from. Older tasks have none (they mixed both). */
+  cohort?: "api" | "app"
   competitors?: Array<{ name: string; answers: number }>
   claims?: Array<{ claimId: string; requestId: string; quote: string; verdict: string; reason: string }>
   contrast?: Array<{ requestId: string; runId: string; provider: string; mode: string; promptKey: string; excerpt: string; verdict: string | null; cited: string[] }>

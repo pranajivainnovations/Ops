@@ -6,7 +6,7 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 import { when } from "../../../ui"
 import { geoAiList, geoCompetitors } from "../intel-actions"
 import { AiExtractPanel, AnalyseButton, CompetitorForm, CompetitorStatus, DiscoveredActions } from "../intel-controls"
-import { CATEGORY_LABEL } from "../intel-labels"
+import { CATEGORY_LABEL, KIND_GROUPS } from "../intel-labels"
 import type { CompetitorMeta, CompetitorRow, ShareRow } from "../intel-types"
 import { AnswerLink, Chip, ScopeLine } from "../intel-ui"
 import { GeoNav } from "../ui"
@@ -179,8 +179,16 @@ export default async function GeoCompetitorsPage({ params, searchParams }: { par
             {d.discovered.length === 0 ? (
               <p className="text-xs text-slate-500">Nothing new{d.runs.some((r) => r.analysisId) ? "" : " — analyse the stored answers first"}.</p>
             ) : (
+              KIND_GROUPS.map((g) => {
+                const list = d.discovered.filter((n) => (n.marketplace ? "marketplace" : (n.suggestedKind ?? "unknown")) === g.key)
+                if (!list.length) return null
+                return (
+              <div key={g.key} className="space-y-1">
+                <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                  {g.label} ({list.length}) <span className="font-normal normal-case tracking-normal text-slate-500">— {g.hint}</span>
+                </h4>
               <ul className="divide-y divide-slate-100">
-                {d.discovered.map((n) => (
+                {list.map((n) => (
                   <li key={n.name} className="space-y-1.5 py-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <b className="text-sm text-slate-900">{n.name}</b>
@@ -202,10 +210,13 @@ export default async function GeoCompetitorsPage({ params, searchParams }: { par
                         </li>
                       ))}
                     </ul>
-                    <DiscoveredActions siteId={site.id} name={n.name} marketplace={n.marketplace} />
+                    <DiscoveredActions siteId={site.id} name={n.name} marketplace={n.marketplace} suggested={n.suggestedKind} />
                   </li>
                 ))}
               </ul>
+              </div>
+                )
+              })
             )}
           </section>
 

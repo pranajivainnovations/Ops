@@ -78,12 +78,16 @@ export async function geoAnalyse(siteId: string): Promise<Result> {
 }
 
 export async function geoGenerateOpportunities(siteId: string): Promise<Result> {
-  const { data, error } = await geo<{ added: number; refreshed: number; noLongerFound: number; pagesChecked: number }>({ action: "opps_generate", siteId })
+  const { data, error } = await geo<{ added: number; refreshed: number; superseded?: number; noLongerFound: number; pagesChecked: number; baseline?: number; consumerApps?: number }>({
+    action: "opps_generate",
+    siteId,
+  })
   if (error) return { error }
   refresh()
   const d = data!
+  const cohorts = d.baseline != null ? ` ${d.baseline} from the API baseline, ${d.consumerApps ?? 0} from consumer apps.` : ""
   return {
-    ok: `${d.added} new, ${d.refreshed} refreshed${d.noLongerFound ? `, ${d.noLongerFound} no longer found` : ""}. Checked against ${d.pagesChecked} page${d.pagesChecked === 1 ? "" : "s"} of the site.${d.pagesChecked ? "" : " Run the SEO check so new-page suggestions can be checked against existing pages."}`,
+    ok: `${d.added} new, ${d.refreshed} refreshed${d.superseded ? ` (${d.superseded} earlier version${d.superseded === 1 ? "" : "s"} kept in the review log)` : ""}${d.noLongerFound ? `, ${d.noLongerFound} no longer found` : ""}.${cohorts} Checked against ${d.pagesChecked} page${d.pagesChecked === 1 ? "" : "s"} of the site.${d.pagesChecked ? "" : " Run the SEO check so new-page suggestions can be checked against existing pages."}`,
   }
 }
 

@@ -160,9 +160,10 @@ export function CompetitorStatus({ siteId, id, status }: { siteId: string; id: s
   )
 }
 
-export function DiscoveredActions({ siteId, name, marketplace }: { siteId: string; name: string; marketplace: boolean }) {
+export function DiscoveredActions({ siteId, name, marketplace, suggested }: { siteId: string; name: string; marketplace: boolean; suggested?: string | null }) {
   const { pending, result, run } = useAction()
-  const [category, setCategory] = useState(marketplace ? "marketplace" : "")
+  /* The suggested kind pre-fills the category; the person can change it before adding. */
+  const [category, setCategory] = useState(marketplace ? "marketplace" : (suggested ?? ""))
   return (
     <div className="flex flex-wrap items-center gap-2">
       <select className={small} value={category} onChange={(e) => setCategory(e.target.value)} aria-label={`Category for ${name}`}>

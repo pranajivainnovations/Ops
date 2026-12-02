@@ -159,6 +159,8 @@ function Card({ o, siteId, base, people }: { o: Opportunity; siteId: string; bas
                     <span className="text-slate-500">
                       {" "}
                       — matched {p.matched.join(", ")}
+                      {p.pageType ? ` · ${p.pageType} page` : ""}
+                      {p.confidence != null ? ` · confidence ${Math.round(p.confidence * 100)}%` : ""}
                       {p.indexable ? "" : " · not indexable"}
                     </span>
                   </li>
@@ -233,14 +235,42 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
             </a>
           ))}
         </nav>
-        {shown.length === 0 ? (
-          <p className="text-xs text-slate-500">{all.length ? "Nothing here." : "No tasks yet. Analyse the stored answers (Competitors), then find opportunities."}</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {shown.map((o) => (
-              <Card key={o.id} o={o} siteId={site.id} base={base} people={people} />
-            ))}
-          </ul>
+        {shown.length === 0 && <p className="text-xs text-slate-500">{all.length ? "Nothing here." : "No tasks yet. Analyse the stored answers (Competitors), then find opportunities."}</p>}
+        {/* The API baseline and consumer-app captures are separate measurements and are never mixed. */}
+        {(
+          [
+            ["api", "API baseline", "From the OpenAI and Gemini API runs — the measurement."],
+            ["app", "Consumer apps", "From answers captured by hand in the ChatGPT and Gemini apps — a separate, smaller sample, never combined with the API baseline."],
+          ] as const
+        ).map(([cohort, title, hint]) => {
+          const list = shown.filter((o) => o.current && (o.evidence.cohort ?? (o.ruleKey.startsWith("app:") ? "app" : "api")) === cohort)
+          if (!list.length) return null
+          return (
+            <div key={cohort} className="space-y-1 pt-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                {title} ({list.length}) <span className="font-normal normal-case tracking-normal text-slate-500">— {hint}</span>
+              </h4>
+              <ul className="divide-y divide-slate-100">
+                {list.map((o) => (
+                  <Card key={o.id} o={o} siteId={site.id} base={base} people={people} />
+                ))}
+              </ul>
+            </div>
+          )
+        })}
+        {shown.some((o) => !o.current) && (
+          <details className="pt-2">
+            <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              No longer found ({shown.filter((o) => !o.current).length}) <span className="font-normal normal-case tracking-normal">— earlier tasks the latest analysis does not produce; kept for the record</span>
+            </summary>
+            <ul className="divide-y divide-slate-100">
+              {shown
+                .filter((o) => !o.current)
+                .map((o) => (
+                  <Card key={o.id} o={o} siteId={site.id} base={base} people={people} />
+                ))}
+            </ul>
+          </details>
         )}
       </section>
     </div>
