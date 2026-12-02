@@ -13,7 +13,10 @@ import {
   runSite,
   saveSite,
   setSiteEnabled,
+  deleteConnectorKey,
+  saveConnectorKey,
   unmuteFinding,
+  type ConnectorKey,
   type Result,
 } from "./monitor-actions"
 
@@ -258,5 +261,95 @@ export function IndexNowSubmit({ siteId, baseUrl }: { siteId: string; baseUrl: s
         <Note result={result} />
       </div>
     </form>
+  )
+}
+
+const CONNECTOR_CHECK: Record<string, [string, string]> = {
+  ready: ["confirmed by Bing", "text-emerald-700"],
+  site_not_verified: ["site not verified on that account", "text-amber-700"],
+  unchecked: ["not confirmed yet", "text-slate-500"],
+}
+
+/**
+ * The Bing Webmaster API key, entered once and sealed by the backend. The field never shows a stored
+ * key — only its last four characters, who saved it and what the save-time check found.
+ */
+export function ConnectorKeys({ siteId, keys, people }: { siteId: string; keys: ConnectorKey[]; people: Record<string, string> }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [key, setKey] = useState("")
+  const [result, setResult] = useState<(Result & { warning?: string }) | null>(null)
+  const bing = keys.find((k) => k.connector === "bing_webmaster")
+  const who = (id: string | null) => (id ? (people[id] ?? "someone") : "—")
+  if (!bing) return null
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <b className="text-slate-900">{bing.label}</b>
+        <span className="flex items-center gap-3 text-[11px]">
+          {bing.source === "env" && <span className="text-emerald-700">Server key in use · ends {bing.last4 || "…"}</span>}
+          {bing.source === "ops" && (
+            <span title={bing.checkNote ?? undefined}>
+              Key entered in OPS · ends {bing.last4 || "…"} · {who(bing.savedBy)}
+              {bing.checkStatus && <b className={`ml-1 ${CONNECTOR_CHECK[bing.checkStatus]?.[1] ?? ""}`}>· {CONNECTOR_CHECK[bing.checkStatus]?.[0] ?? bing.checkStatus}</b>}
+            </span>
+          )}
+          {bing.source === "none" && <span className={bing.unreadable ? "text-rose-700" : "text-slate-500"}>{bing.unreadable ? "Stored key unreadable — enter it again" : "No key"}</span>}
+          {bing.source === "ops" && (
+            <button
+              type="button"
+              className="font-semibold text-slate-500 hover:text-rose-700"
+              disabled={pending}
+              onClick={() => {
+                if (confirm("Remove the Bing Webmaster API key entered in OPS?"))
+                  start(async () => {
+                    setResult(await deleteConnectorKey(siteId, "bing_webmaster"))
+                    router.refresh()
+                  })
+              }}
+            >
+              Remove
+            </button>
+          )}
+        </span>
+      </div>
+      {bing.checkNote && bing.source === "ops" && <p className="text-[11px] text-slate-500">{bing.checkNote}</p>}
+      <form
+        className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault()
+          start(async () => {
+            const r = await saveConnectorKey(siteId, "bing_webmaster", key)
+            setResult(r)
+            if (r.ok) {
+              setKey("")
+              router.refresh()
+            }
+          })
+        }}
+      >
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{bing.source === "none" ? "API key" : "Replace the key"}</span>
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder="Bing Webmaster Tools → Settings → API access → API key"
+            className={`${box} font-mono`}
+          />
+        </label>
+        <button type="submit" className={btn} disabled={pending || key.trim().length < 16}>
+          {pending ? "Checking…" : "Save key"}
+        </button>
+      </form>
+      <p className="text-[11px] text-slate-500">
+        Read-only use: search performance for this site. On saving, Bing is asked once for the account&rsquo;s site list (free) to confirm the key; nothing in Bing is changed. The key is sealed on the
+        server and never shown again.
+      </p>
+      <Note result={result} />
+      {result?.warning && <p className="text-xs text-amber-700">{result.warning}</p>}
+    </div>
   )
 }

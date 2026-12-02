@@ -13,7 +13,10 @@ import {
   type SiteRow,
 } from "@/lib/seo/monitor"
 
-import { EnabledToggle, IndexNowRetry, IndexNowScan, IndexNowSubmit, MuteControl, RefreshWhileRunning, RunNow, SiteSettingsForm } from "../controls"
+import { loadOpsPeople } from "@/lib/geo"
+
+import { ConnectorKeys, EnabledToggle, IndexNowRetry, IndexNowScan, IndexNowSubmit, MuteControl, RefreshWhileRunning, RunNow, SiteSettingsForm } from "../controls"
+import { connectorKeys } from "../monitor-actions"
 import { CATEGORY_LABEL, SEVERITY, Score, Sparkline, when } from "../ui"
 
 export const dynamic = "force-dynamic"
@@ -179,6 +182,7 @@ export default async function SiteReport({
           <SiteSettingsForm site={site} />
         </section>
       )}
+      {view === "settings" && <Connections site={site} />}
       {view === "history" && <History site={site} />}
     </div>
   )
@@ -535,5 +539,37 @@ function ProblemRow({ u, siteId, label }: { u: IndexNowUrl; siteId: string; labe
       </div>
       <IndexNowRetry siteId={siteId} url={u.url} />
     </li>
+  )
+}
+
+/**
+ * Search engine connections (Sprint 3D): read-only reporting from Google Search Console and Bing
+ * Webmaster Tools. Google reuses the existing read-only service account (no key is entered here);
+ * Bing needs its API key, sealed by the backend. Nothing is imported until the connectors ship.
+ */
+async function Connections({ site }: { site: SiteRow }) {
+  const k = await connectorKeys(site.id)
+  const people = await loadOpsPeople((k.keys ?? []).map((x) => x.savedBy)).catch(() => ({}) as Record<string, string>)
+  const account = process.env.GOOGLE_DRIVE_CLIENT_EMAIL?.trim() || null
+  const host = new URL(site.baseUrl).hostname.replace(/^www\./, "")
+  return (
+    <section className="max-w-4xl space-y-5 rounded-xl border border-slate-200 bg-white p-5">
+      <div>
+        <h3 className="text-xs font-bold text-slate-900">Search engine connections</h3>
+        <p className="text-[11px] text-slate-500">Read-only. Search performance will be imported once a day once these are set up; nothing in Google or Bing is changed from here.</p>
+      </div>
+      <div className="space-y-1 text-xs">
+        <b className="text-slate-900">Google Search Console</b>
+        {account ? (
+          <p className="text-[11px] text-slate-600">
+            Uses the existing read-only service account <code className="font-mono text-slate-800">{account}</code> — no new account or key. To connect: enable the Google Search Console API
+            in its Google Cloud project, then in Search Console add this address as a user of <code className="font-mono">sc-domain:{host}</code>.
+          </p>
+        ) : (
+          <p className="text-[11px] text-amber-700">The Google service account is not configured on this OPS server.</p>
+        )}
+      </div>
+      {k.error ? <p className="text-xs text-rose-700">{k.error}</p> : <ConnectorKeys siteId={site.id} keys={k.keys ?? []} people={people} />}
+    </section>
   )
 }

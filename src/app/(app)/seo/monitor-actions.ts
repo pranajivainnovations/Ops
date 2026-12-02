@@ -88,3 +88,46 @@ export async function indexnowRetry(siteId: string, urls?: string[]): Promise<Re
 export async function indexnowScan(siteId: string): Promise<Result> {
   return indexnow({ action: "indexnow_scan", siteId })
 }
+
+/* ── Search engine connections (Sprint 3D) ──────────────────────────────────────────────────── */
+
+export interface ConnectorKey {
+  connector: string
+  label: string
+  env: string
+  source: "env" | "ops" | "none"
+  last4: string
+  unreadable: boolean
+  checkStatus: string | null
+  checkNote: string | null
+  savedBy: string | null
+  savedAt: string | null
+}
+
+export interface ConnectorEvent {
+  connector: string
+  action: string
+  last4: string
+  checkStatus: string | null
+  actor: string
+  at: string
+}
+
+export async function connectorKeys(siteId: string): Promise<{ keys?: ConnectorKey[]; events?: ConnectorEvent[]; error?: string }> {
+  const { data, error } = await seo<{ keys: ConnectorKey[]; events: ConnectorEvent[] }>({ action: "connector_keys", siteId })
+  return error ? { error } : { keys: data!.keys, events: data!.events }
+}
+
+/** The key goes to the backend once, is sealed there, and never comes back — only its last four. */
+export async function saveConnectorKey(siteId: string, connector: string, key: string): Promise<Result & { warning?: string }> {
+  const { data, error } = await seo<{ last4: string; status: string; note: string; replaced: boolean; overriddenByEnv: boolean }>({ action: "connector_key_save", siteId, connector, key })
+  if (error) return { error }
+  revalidatePath("/seo", "layout")
+  const head = `${data!.replaced ? "Replaced" : "Saved"} — ends in ${data!.last4}.${data!.overriddenByEnv ? " The server's own key is still the one in use." : ""}`
+  return data!.status === "ready" ? { ok: `${head} ${data!.note}` } : { ok: head, warning: data!.note }
+}
+
+export async function deleteConnectorKey(siteId: string, connector: string): Promise<Result> {
+  const { error } = await seo({ action: "connector_key_delete", siteId, connector })
+  return done(error, "Removed.")
+}
