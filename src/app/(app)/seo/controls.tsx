@@ -14,7 +14,9 @@ import {
   saveSite,
   setSiteEnabled,
   deleteConnectorKey,
+  importSearchNow,
   saveConnectorKey,
+  setSearchImport,
   unmuteFinding,
   type ConnectorKey,
   type Result,
@@ -350,6 +352,40 @@ export function ConnectorKeys({ siteId, keys, people }: { siteId: string; keys: 
       </p>
       <Note result={result} />
       {result?.warning && <p className="text-xs text-amber-700">{result.warning}</p>}
+    </div>
+  )
+}
+
+/** Turn a provider's daily import on or off, and import now — both through the backend; read-only calls to Google/Bing. */
+export function SearchImportControls({ siteId, source, enabled, ready, readyNote }: { siteId: string; source: "google" | "bing"; enabled: boolean; ready: boolean; readyNote: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [result, setResult] = useState<Result | null>(null)
+  const act = (fn: () => Promise<Result>) =>
+    start(async () => {
+      setResult(await fn())
+      router.refresh()
+    })
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        className={enabled ? ghost : btn}
+        disabled={pending || (!enabled && !ready)}
+        title={!enabled && !ready ? readyNote : undefined}
+        onClick={() => {
+          if (enabled ? confirm("Turn off the daily import? Imported data is kept.") : true) act(() => setSearchImport(siteId, source, !enabled))
+        }}
+      >
+        {enabled ? "Turn off daily import" : "Turn on daily import"}
+      </button>
+      {enabled && (
+        <button type="button" className={ghost} disabled={pending} onClick={() => act(() => importSearchNow(siteId, source))}>
+          {pending ? "Importing…" : "Import now"}
+        </button>
+      )}
+      {!enabled && !ready && <span className="text-[11px] text-amber-700">{readyNote}</span>}
+      <Note result={result} />
     </div>
   )
 }

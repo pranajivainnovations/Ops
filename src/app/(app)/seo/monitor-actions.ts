@@ -131,3 +131,20 @@ export async function deleteConnectorKey(siteId: string, connector: string): Pro
   const { error } = await seo({ action: "connector_key_delete", siteId, connector })
   return done(error, "Removed.")
 }
+
+/* ── Search performance imports (Sprint 3D) ─────────────────────────────────────────────────── */
+
+export async function setSearchImport(siteId: string, source: "google" | "bing", enabled: boolean): Promise<Result> {
+  const { error } = await seo({ action: "search_source", siteId, source, enabled })
+  return done(error, enabled ? "Daily import turned on. It runs at 7:40 AM IST; use Import now for a first look." : "Daily import turned off. Imported data is kept.")
+}
+
+export async function importSearchNow(siteId: string, source: "google" | "bing"): Promise<Result> {
+  const { data, error } = await seo<{ status: string; rows: number; added: number; changed: number; inspections: number; from: string; to: string }>({ action: "search_sync", siteId, source })
+  if (error) return done(error)
+  const d = data!
+  return done(
+    null,
+    `Imported ${d.from} to ${d.to}: ${d.rows} rows (${d.added} new, ${d.changed} revised)${source === "google" ? `, ${d.inspections} pages inspected` : ""}${d.status === "partial" ? " — URL inspection stopped early; see the history below." : "."}`
+  )
+}

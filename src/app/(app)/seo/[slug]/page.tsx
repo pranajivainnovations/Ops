@@ -14,14 +14,16 @@ import {
 } from "@/lib/seo/monitor"
 
 import { loadOpsPeople } from "@/lib/geo"
+import { loadPageSearch, loadSearchPerformance, pageKey, type DailyPoint, type Ranked } from "@/lib/seo/search"
+import { loadCrawlers, type Verification } from "@/lib/seo/crawlers"
 
-import { ConnectorKeys, EnabledToggle, IndexNowRetry, IndexNowScan, IndexNowSubmit, MuteControl, RefreshWhileRunning, RunNow, SiteSettingsForm } from "../controls"
+import { ConnectorKeys, EnabledToggle, IndexNowRetry, IndexNowScan, IndexNowSubmit, MuteControl, RefreshWhileRunning, RunNow, SearchImportControls, SiteSettingsForm } from "../controls"
 import { connectorKeys } from "../monitor-actions"
 import { CATEGORY_LABEL, SEVERITY, Score, Sparkline, when } from "../ui"
 
 export const dynamic = "force-dynamic"
 
-type View = "problems" | "pages" | "indexnow" | "settings" | "history"
+type View = "problems" | "pages" | "search" | "crawlers" | "indexnow" | "settings" | "history"
 
 function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${tone}`}>{children}</span>
@@ -95,7 +97,7 @@ export default async function SiteReport({
   const sp = await searchParams
   const site = await loadSite(slug)
   if (!site) notFound()
-  const view: View = (["problems", "pages", "indexnow", "settings", "history"] as const).includes(sp.view as View) ? (sp.view as View) : "problems"
+  const view: View = (["problems", "pages", "search", "crawlers", "indexnow", "settings", "history"] as const).includes(sp.view as View) ? (sp.view as View) : "problems"
 
   const run = site.lastDone
   const running = site.latest?.status === "running"
@@ -111,6 +113,8 @@ export default async function SiteReport({
   const views: Array<[View, string]> = [
     ["problems", "Problems"],
     ["pages", "Pages"],
+    ["search", "Search performance"],
+    ["crawlers", "AI crawlers"],
     ["indexnow", "IndexNow"],
     ["settings", "Settings"],
     ["history", "History"],
@@ -175,6 +179,8 @@ export default async function SiteReport({
 
       {view === "problems" && <Problems site={site} sev={sp.sev} cat={sp.cat} q={q} />}
       {view === "pages" && <Pages site={site} />}
+      {view === "search" && <SearchPerformance site={site} />}
+      {view === "crawlers" && <Crawlers site={site} />}
       {view === "indexnow" && <IndexNow site={site} />}
       {view === "settings" && (
         <section className="max-w-4xl space-y-5 rounded-xl border border-slate-200 bg-white p-5">
@@ -254,6 +260,9 @@ async function Problems({ site, sev, cat, q }: { site: SiteRow; sev?: string; ca
 async function Pages({ site }: { site: SiteRow }) {
   const pages = await loadPages(site.id)
   if (!pages.length) return <p className="text-xs text-slate-500">No pages checked yet.</p>
+  const search = await loadPageSearch(site.id).catch(() => ({}) as Awaited<ReturnType<typeof loadPageSearch>>)
+  const hasSearch = Object.keys(search).length > 0
+  const cell = (v: { clicks: number; impressions: number } | undefined) => (v ? `${v.clicks} / ${v.impressions}` : "—")
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table className="w-full min-w-[1000px] text-xs">
@@ -267,6 +276,16 @@ async function Pages({ site }: { site: SiteRow }) {
             <th className="px-3 py-2 text-right">Links in</th>
             <th className="px-3 py-2">Structured data</th>
             <th className="px-3 py-2 text-right">Time</th>
+            {hasSearch && (
+              <>
+                <th className="px-3 py-2 text-right" title="Clicks / impressions over the 28 final days ending at Google's latest final date">
+                  Google 28d
+                </th>
+                <th className="px-3 py-2 text-right" title="Clicks / impressions over Bing's latest 28 days, as Bing reports them">
+                  Bing 28d
+                </th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -290,6 +309,12 @@ async function Pages({ site }: { site: SiteRow }) {
                 <td className={`px-3 py-2 text-right align-top ${(p.loadMs ?? 0) > 3000 ? "text-amber-700" : ""}`}>
                   {p.loadMs != null ? `${(p.loadMs / 1000).toFixed(1)} s` : "—"}
                 </td>
+                {hasSearch && (
+                  <>
+                    <td className="px-3 py-2 text-right align-top">{cell(search[pageKey(p.url)]?.google)}</td>
+                    <td className="px-3 py-2 text-right align-top">{cell(search[pageKey(p.url)]?.bing)}</td>
+                  </>
+                )}
               </tr>
             )
           })}
@@ -571,5 +596,322 @@ async function Connections({ site }: { site: SiteRow }) {
       </div>
       {k.error ? <p className="text-xs text-rose-700">{k.error}</p> : <ConnectorKeys siteId={site.id} keys={k.keys ?? []} people={people} />}
     </section>
+  )
+}
+
+/* ── Search performance (Sprint 3D) ─────────────────────────────────────────────────────────── */
+
+const SOURCE_LABEL = { google: "Google Search Console", bing: "Bing Webmaster Tools" } as const
+const fmtDay = (key: string | null) =>
+  key ? new Date(`${key}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "N/A"
+
+function Delta({ now, before }: { now: number; before: number | undefined }) {
+  if (before == null) return <span className="text-slate-400"> · no earlier 28 days</span>
+  const d = now - before
+  return (
+    <span className={d > 0 ? "text-emerald-700" : d < 0 ? "text-rose-700" : "text-slate-500"}>
+      {" "}
+      ({d > 0 ? "+" : ""}
+      {d} vs previous 28 days)
+    </span>
+  )
+}
+
+/** Daily impressions as bars (provisional days lighter), a dot where there were clicks. One scale; the axis states it. */
+function DailyBars({ points }: { points: DailyPoint[] }) {
+  if (!points.length) return null
+  const max = Math.max(1, ...points.map((p) => p.impressions))
+  const w = 6
+  const gap = 2
+  const h = 80
+  const width = points.length * (w + gap)
+  return (
+    <div className="overflow-x-auto">
+      <svg width={Math.max(width, 240)} height={h + 16} role="img" aria-label="Daily impressions and clicks" className="text-slate-500">
+        {points.map((p, i) => {
+          const bh = Math.max(1, Math.round((p.impressions / max) * h))
+          return (
+            <g key={p.date}>
+              <title>{`${fmtDay(p.date)}: ${p.impressions} impressions, ${p.clicks} clicks${p.fresh ? " (provisional)" : ""}`}</title>
+              <rect x={i * (w + gap)} y={h - bh} width={w} height={bh} rx={1} fill={p.fresh ? "#cbd5e1" : "#0f766e"} />
+              {p.clicks > 0 && <circle cx={i * (w + gap) + w / 2} cy={Math.max(3, h - bh - 4)} r={2} fill="#b45309" />}
+            </g>
+          )
+        })}
+        <text x={0} y={h + 12} fontSize="9" fill="currentColor">
+          {fmtDay(points[0].date)}
+        </text>
+        <text x={Math.max(width, 240)} y={h + 12} fontSize="9" fill="currentColor" textAnchor="end">
+          {fmtDay(points[points.length - 1].date)} · peak {max} impressions/day
+        </text>
+      </svg>
+      <p className="text-[10px] text-slate-400">Bars: impressions per day (grey = provisional). Dots: days with clicks.</p>
+    </div>
+  )
+}
+
+function RankedTable({ title, rows, base, kind }: { title: string; rows: Ranked[]; base: string; kind: "page" | "query" }) {
+  return (
+    <div className="min-w-0">
+      <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{title}</h4>
+      {rows.length ? (
+        <table className="mt-1 w-full text-xs tabular-nums">
+          <thead className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+            <tr>
+              <th className="py-1 pr-2">{kind === "page" ? "Page" : "Query"}</th>
+              <th className="py-1 pr-2 text-right">Clicks</th>
+              <th className="py-1 pr-2 text-right">Impr.</th>
+              <th className="py-1 text-right" title="Impression-weighted average of the engine's daily average position">
+                Pos.
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="max-w-[260px] break-words py-1 pr-2 text-slate-800">{kind === "page" ? r.key.replace(base, "") || "/" : r.key}</td>
+                <td className="py-1 pr-2 text-right">{r.clicks}</td>
+                <td className="py-1 pr-2 text-right">{r.impressions}</td>
+                <td className="py-1 text-right">{r.position ?? "N/A"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="mt-1 text-[11px] text-slate-500">N/A — nothing imported for this period.</p>
+      )}
+    </div>
+  )
+}
+
+async function SearchPerformance({ site }: { site: SiteRow }) {
+  const v = await loadSearchPerformance(site.id)
+  if (!v.installed) return <p className="text-xs text-slate-500">Search performance is not installed yet (backend migration 1731000000000-SeoSearchData).</p>
+  const keys = await connectorKeys(site.id)
+  const bingKey = keys.keys?.find((k) => k.connector === "bing_webmaster")
+  const people = await loadOpsPeople(v.syncs.map((s) => s.createdBy)).catch(() => ({}) as Record<string, string>)
+  const base = site.baseUrl.replace(/\/$/, "")
+  return (
+    <div className="space-y-5">
+      <p className="text-[11px] text-slate-500">
+        Read-only data from each search engine, kept apart because their definitions differ — never added together. Site totals are each engine&rsquo;s own daily totals;
+        Google&rsquo;s latest days are provisional until it finalises them. Problems with pages stay under Problems: this shows how people find the site.
+      </p>
+      {(["google", "bing"] as const).map((src) => {
+        const s = v.sources[src]
+        const ready = src === "google" || (bingKey?.source ?? "none") !== "none"
+        return (
+          <section key={src} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900">{SOURCE_LABEL[src]}</h3>
+                <p className="text-[11px] text-slate-500">
+                  {s.enabled ? "Imported daily at 7:40 AM IST." : "Daily import is off."} Final data through <b>{fmtDay(s.finalThrough)}</b>
+                  {s.freshThrough && s.freshThrough > (s.finalThrough ?? "") ? <> · provisional through {fmtDay(s.freshThrough)}</> : null}
+                </p>
+              </div>
+              <SearchImportControls
+                siteId={site.id}
+                source={src}
+                enabled={s.enabled}
+                ready={ready}
+                readyNote={src === "bing" ? "Save the Bing Webmaster API key under Settings first." : ""}
+              />
+            </div>
+            {s.daily.length ? (
+              <>
+                <DailyBars points={s.daily} />
+                {s.last28 && s.window && (
+                  <p className="text-xs text-slate-700">
+                    {fmtDay(s.window.from)} – {fmtDay(s.window.to)} (final days): <b>{s.last28.clicks}</b> clicks
+                    <Delta now={s.last28.clicks} before={s.prev28?.clicks} />, <b>{s.last28.impressions}</b> impressions
+                    <Delta now={s.last28.impressions} before={s.prev28?.impressions} />
+                  </p>
+                )}
+                <div className="grid gap-5 lg:grid-cols-2">
+                  <RankedTable title="Top pages, same 28 days" rows={s.topPages} base={base} kind="page" />
+                  <RankedTable title="Top queries, same 28 days" rows={s.topQueries} base={base} kind="query" />
+                </div>
+                {src === "google" && <p className="text-[10px] text-slate-400">Google leaves out rare (anonymised) queries, so query rows never add up to the site total.</p>}
+              </>
+            ) : (
+              <p className="text-xs text-slate-500">N/A — no data imported yet.</p>
+            )}
+          </section>
+        )
+      })}
+
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">Google index checks</h3>
+        <p className="text-[11px] text-slate-500">
+          URL Inspection, up to 20 pages a day in rotation (oldest checked first, none twice in a week): {v.inspections.length} of {v.pagesInSitemap} sitemap pages checked so far.
+          Indexed by Google, accepted by IndexNow and cited by AI are three different things.
+        </p>
+        {v.inspections.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-xs">
+              <thead className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th className="py-1 pr-2">Page</th>
+                  <th className="py-1 pr-2">Google says</th>
+                  <th className="py-1 pr-2">Last crawled</th>
+                  <th className="py-1 pr-2">Canonical</th>
+                  <th className="py-1">Checked</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {v.inspections
+                  .slice()
+                  .sort((a, b) => Number(a.verdict === "PASS") - Number(b.verdict === "PASS") || a.url.localeCompare(b.url))
+                  .map((r) => (
+                    <tr key={r.url} className={r.verdict && r.verdict !== "PASS" ? "bg-amber-50/60" : undefined}>
+                      <td className="max-w-[280px] break-all py-1 pr-2 font-mono text-[11px]">{r.url.replace(base, "") || "/"}</td>
+                      <td className="py-1 pr-2">{r.error ? <span className="text-rose-700">not checked ({r.error})</span> : (r.coverage ?? r.verdict ?? "—")}</td>
+                      <td className="py-1 pr-2">{r.lastCrawl ? when(r.lastCrawl) : "N/A"}</td>
+                      <td className="py-1 pr-2 text-[11px]">
+                        {r.googleCanonical && r.userCanonical && r.googleCanonical.replace(/\/$/, "") !== r.userCanonical.replace(/\/$/, "") ? (
+                          <span className="text-amber-700">Google chose {r.googleCanonical.replace(base, "") || "/"}</span>
+                        ) : (
+                          "as declared"
+                        )}
+                      </td>
+                      <td className="py-1 text-slate-500">{when(r.inspectedAt)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">N/A — no pages inspected yet.</p>
+        )}
+      </section>
+
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">Import history</h3>
+        {v.syncs.length ? (
+          <ul className="divide-y divide-slate-100 text-[11px] text-slate-600">
+            {v.syncs.map((s) => (
+              <li key={s.startedAt + s.source} className="py-1.5">
+                <b className="text-slate-800">{s.source === "google" ? "Google" : "Bing"}</b> · {when(s.startedAt)} ·{" "}
+                {s.status === "skipped" ? (s.error ?? "setting changed") : s.trigger === "manual" ? "imported by hand" : "daily import"}
+                {s.createdBy ? ` by ${people[s.createdBy] ?? "someone"}` : ""}
+                {s.status !== "skipped" && (
+                  <>
+                    {" "}
+                    · <span className={s.status === "failed" ? "text-rose-700" : s.status === "partial" ? "text-amber-700" : "text-emerald-700"}>{s.status}</span> · {s.rowsRead} rows (
+                    {s.rowsAdded} new, {s.rowsChanged} revised){s.source === "google" ? ` · ${s.inspections} inspected` : ""}
+                    {s.error && <span className="block text-rose-700">{s.error}</span>}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-slate-500">No imports yet.</p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/* ── AI crawlers (Sprint 3E) ────────────────────────────────────────────────────────────────── */
+
+const CRAWLER_KIND: Record<string, string> = {
+  search: "AI search / answer index",
+  user: "Fetch for a person's question",
+  training: "Model training",
+  classic: "Search engine",
+}
+const VERIFICATION_LABEL: Array<[Verification, string, string]> = [
+  ["verified", "verified", "text-emerald-700"],
+  ["unverifiable", "no check offered", "text-slate-500"],
+  ["not_in_list", "not in published list", "text-amber-700"],
+  ["unverified", "check failed", "text-slate-500"],
+  ["spoofed", "spoofed", "text-rose-700"],
+]
+
+async function Crawlers({ site }: { site: SiteRow }) {
+  const v = await loadCrawlers(site.id)
+  if (!v.installed) return <p className="text-xs text-slate-500">AI crawler visits are not installed yet (backend migration 1731200000000-SeoCrawlers).</p>
+  const stale = v.hoursSinceLast == null || v.hoursSinceLast > 3
+  return (
+    <div className="space-y-5">
+      <p className="text-[11px] text-slate-500">
+        Visits by AI and search crawlers, counted hourly from the server&rsquo;s own web log for {site.name} only. Daily totals only — no IP addresses or visitor data are kept. A visit
+        is not a citation: whether an AI answer cited a page is measured separately in GEO. Each visit is checked against the operator&rsquo;s published addresses where one exists.
+      </p>
+      <section className="space-y-1 rounded-xl border border-slate-200 bg-white p-5 text-xs">
+        <h3 className="text-xs font-bold text-slate-900">Collector</h3>
+        <p className={stale ? "text-amber-700" : "text-slate-600"}>
+          {v.lastBatchAt ? `Last report ${when(v.lastBatchAt)} · ${v.batches24h} in the last 24 hours` : "No report received yet."}
+          {stale && v.lastBatchAt ? " — more than 3 hours ago; the collector may have stopped." : ""}
+        </p>
+        {v.firstDay && <p className="text-[11px] text-slate-500">Counting since {v.firstDay} (earlier log lines carried no site name and are not counted).</p>}
+      </section>
+      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">Last 28 days, by crawler</h3>
+        {v.families.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-xs tabular-nums">
+              <thead className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th className="py-1 pr-3">Crawler</th>
+                  <th className="py-1 pr-3">Kind</th>
+                  <th className="py-1 pr-3 text-right">Visits</th>
+                  <th className="py-1 pr-3">Verification</th>
+                  <th className="py-1 pr-3">Trusted visits per day</th>
+                  <th className="py-1">Last seen</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 align-top">
+                {v.families.map((f) => (
+                  <tr key={f.family}>
+                    <td className="py-1.5 pr-3 font-semibold text-slate-800">{f.family}</td>
+                    <td className="py-1.5 pr-3 text-slate-600">{CRAWLER_KIND[f.category] ?? f.category}</td>
+                    <td className="py-1.5 pr-3 text-right">{f.total}</td>
+                    <td className="py-1.5 pr-3 text-[11px]">
+                      {VERIFICATION_LABEL.filter(([k]) => f.byVerification[k]).map(([k, label, tone]) => (
+                        <span key={k} className={`mr-2 inline-block ${tone}`}>
+                          {f.byVerification[k]} {label}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      <Sparkline values={f.daily} />
+                    </td>
+                    <td className="py-1.5 text-slate-500">{f.lastSeen ? when(f.lastSeen) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">N/A — no crawler visits counted yet.</p>
+        )}
+        <p className="text-[10px] text-slate-400">
+          Spoofed: reverse DNS shows it is not the operator. Not in published list: the address is missing from the operator&rsquo;s current list (often spoofing, but lists change). Check
+          failed: the lookup gave no answer. No check offered: the operator publishes no way to verify (e.g. Anthropic, Meta).
+        </p>
+      </section>
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">Pages AI crawlers visit most (28 days)</h3>
+        <p className="text-[11px] text-slate-500">AI crawlers only (search engines left out); verified visits and those from operators that offer no check.</p>
+        {v.topPaths.length ? (
+          <table className="w-full text-xs tabular-nums">
+            <tbody className="divide-y divide-slate-100">
+              {v.topPaths.map((p) => (
+                <tr key={p.path}>
+                  <td className="py-1 pr-3 font-mono text-[11px] text-slate-800">{p.path}</td>
+                  <td className="py-1 pr-3 text-right">{p.visits}</td>
+                  <td className="py-1 text-[11px] text-slate-500">{p.families.join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-xs text-slate-500">N/A — none yet.</p>
+        )}
+      </section>
+    </div>
   )
 }
