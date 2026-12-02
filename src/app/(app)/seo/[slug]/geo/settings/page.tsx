@@ -5,6 +5,8 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { geoKeyStatus, geoReconList } from "../actions"
 import { ApiKeys, GeoSettingsForm, ReconForm } from "../controls"
+import { AiSettingsForm } from "../intel-controls"
+import type { AiSettings } from "../intel-types"
 import { GeoNav, usd } from "../ui"
 
 /** A bill shown to four decimals, with the full figure on hover. */
@@ -21,6 +23,15 @@ export default async function GeoSettingsPage({ params }: { params: Promise<{ sl
   if (!site) notFound()
   const base = `/seo/${site.slug}`
   const geo = ((site.settings as Record<string, unknown>).geo ?? {}) as GeoSettings
+  const rawAi = ((geo as unknown as { aiExtraction?: Partial<AiSettings> }).aiExtraction ?? {}) as Partial<AiSettings>
+  const aiSettings: AiSettings = {
+    enabled: rawAi.enabled === true,
+    provider: "openai",
+    model: rawAi.model ?? "gpt-4.1-mini",
+    monthlyCapUsd: typeof rawAi.monthlyCapUsd === "number" ? rawAi.monthlyCapUsd : 0.5,
+    runCapUsd: typeof rawAi.runCapUsd === "number" ? rawAi.runCapUsd : 0.25,
+    maxOutputTokens: typeof rawAi.maxOutputTokens === "number" ? rawAi.maxOutputTokens : 700,
+  }
   const [competitors, keys, recon] = await Promise.all([loadGeoCompetitors(site.id), geoKeyStatus(), geoReconList(site.id)])
   const people = await loadOpsPeople([
     ...(keys.keys ?? []).map((k) => k.savedBy),
@@ -33,6 +44,15 @@ export default async function GeoSettingsPage({ params }: { params: Promise<{ sl
       <GeoNav base={base} active="settings" />
       <section className="max-w-4xl rounded-xl border border-slate-200 bg-white p-5">
         <GeoSettingsForm siteId={site.id} settings={geo} />
+      </section>
+
+      <section className="max-w-4xl space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">Optional AI extraction</h3>
+        <p className="text-[11px] text-slate-500">
+          Off by default. When on, a person can preview and confirm an AI pass over one run&apos;s stored answers (Competitors tab). It never searches the web, never sees keys,
+          the CMS or customer data, and its results are only proposals.
+        </p>
+        <AiSettingsForm siteId={site.id} value={aiSettings} siteMonthlyCap={Number(geo.monthlyCapUsd ?? 0)} />
       </section>
 
       <section className="max-w-4xl space-y-3 rounded-xl border border-slate-200 bg-white p-5">

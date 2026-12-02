@@ -8,10 +8,14 @@ import type { Metrics, Rate, RunCosts } from "./actions"
 
 export const usd = (v: number | null | undefined) => (v == null ? "—" : `$${v.toFixed(Math.abs(v) < 1 ? 4 : 2)}`)
 
-export function GeoNav({ base, active }: { base: string; active: "overview" | "compare" | "questions" | "settings" | "run" | "answer" }) {
+export function GeoNav({ base, active }: { base: string; active: "overview" | "compare" | "competitors" | "sources" | "facts" | "opportunities" | "questions" | "settings" | "run" | "answer" }) {
   const tabs: Array<[typeof active, string, string]> = [
     ["overview", "Overview & runs", `${base}/geo`],
     ["compare", "Compare", `${base}/geo/compare`],
+    ["competitors", "Competitors", `${base}/geo/competitors`],
+    ["sources", "Sources", `${base}/geo/sources`],
+    ["facts", "Fact review", `${base}/geo/facts`],
+    ["opportunities", "Opportunities", `${base}/geo/opportunities`],
     ["questions", "Questions", `${base}/geo/questions`],
     ["settings", "Settings", `${base}/geo/settings`],
   ]
