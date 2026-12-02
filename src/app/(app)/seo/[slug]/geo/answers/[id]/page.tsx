@@ -244,6 +244,30 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
         </div>
       </section>
 
+      {!app && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-xs font-bold text-slate-900">What the engine searched for</h3>
+          {a.searchQueries.reported === null ? (
+            <p className="text-[11px] text-slate-500">N/A — this answer was received before search queries were recorded.</p>
+          ) : a.searchQueries.reported === false ? (
+            <p className="text-[11px] text-slate-500">Not reported — the engine did not say what it searched for in this answer.</p>
+          ) : a.searchQueries.list.length === 0 ? (
+            <p className="text-[11px] text-slate-500">The engine reported no search queries for this answer.</p>
+          ) : (
+            <>
+              <p className="text-[11px] text-slate-500">Exactly as the engine reported them (observed, not inferred), in its order.</p>
+              <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-xs text-slate-800">
+                {a.searchQueries.list.map((q) => (
+                  <li key={q.position} title={q.field}>
+                    {q.query}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </section>
+      )}
+
       {a.attemptLog.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-xs font-bold text-slate-900">Attempts</h3>

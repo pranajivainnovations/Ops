@@ -11,6 +11,8 @@ export interface ScopeRun {
   at: string
   answers: number
   label: string
+  /** Slots whose counted answer came from a retry (the same in every view). */
+  fromRetry?: number
   analysisId?: string | null
   rosterVersion?: number | null
   factBasis?: "contemporaneous" | "retrospective" | "none" | null
@@ -192,6 +194,16 @@ export interface Opportunity {
   decidedBy: string | null
   decidedAt: string | null
   decisionNote: string | null
+  /** Week-by-week tracking (absent from a backend older than the tracking migration). */
+  tracking?: {
+    firstWindow: string | null
+    lastWindow: string | null
+    weeks: number
+    weekList: string[]
+    clearedWindow: string | null
+    clearedReason: "not_found" | "rules_changed" | null
+    evidenceRecords: number
+  }
 }
 
 export interface AiSettings {

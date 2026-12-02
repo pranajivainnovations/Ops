@@ -140,10 +140,15 @@ export default async function GeoCompetitorsPage({ params, searchParams }: { par
         <>
           <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-xs font-bold text-slate-900">Baseline answers analysed</h3>
-              <span className="text-[11px] text-slate-500">Per engine and app, the run with the most answers. Competitor roster v{d.rosterVersion ?? "—"}.</span>
+              <h3 className="text-xs font-bold text-slate-900">Observations analysed</h3>
+              <span className="text-[11px] text-slate-500">
+                Per engine the latest baseline or weekly observation (with its retries), per app the latest capture. Competitor roster v{d.rosterVersion ?? "—"}.
+              </span>
             </div>
             <ScopeLine runs={d.runs} base={base} />
+            <p className="text-[11px] text-slate-500">
+              A finished weekly observation is analysed automatically and its tasks refreshed (free; no AI is called). The button re-runs the same analysis by hand — for example after the competitor list or the fact snapshot changes.
+            </p>
             <AnalyseButton siteId={site.id} />
           </section>
 
@@ -160,6 +165,11 @@ export default async function GeoCompetitorsPage({ params, searchParams }: { par
               <div key={s.run.runId} className="space-y-2">
                 <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
                   {s.run.label}
+                  {s.run.fromRetry ? (
+                    <span className="ml-2 font-normal normal-case text-slate-500">
+                      {s.run.fromRetry} answer{s.run.fromRetry === 1 ? "" : "s"} from a retry, counted in place of the failed attempt
+                    </span>
+                  ) : null}
                   {s.rosterChanged && <span className="ml-2 font-semibold normal-case text-amber-700">The competitor list changed since this analysis — analyse again to count it.</span>}
                 </h4>
                 {s.rows.length ? <ShareTable rows={s.rows} /> : <p className="text-xs text-slate-500">Not analysed yet.</p>}

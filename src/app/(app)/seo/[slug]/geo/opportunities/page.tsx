@@ -54,6 +54,9 @@ const STATUS: Record<string, [string, "slate" | "emerald" | "amber" | "rose"]> =
   rejected: ["Rejected", "rose"],
 }
 
+/** A week key (YYYY-MM-DD) as "7 Dec 2026"; the key is a calendar date, so no time zone shift. */
+const day = (key: string) => new Date(`${key}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+
 const engineOf = (a: { provider: string; mode: string }) => (/(API|app)$/.test(a.provider) ? a.provider : a.mode === "app" ? `${a.provider} app` : `${a.provider} API`)
 
 function Card({ o, siteId, base, people }: { o: Opportunity; siteId: string; base: string; people: Record<string, string> }) {
@@ -70,9 +73,22 @@ function Card({ o, siteId, base, people }: { o: Opportunity; siteId: string; bas
         </Chip>
         <Chip tone="violet">{TARGET[o.targetKind] ?? o.targetKind}</Chip>
         <Chip tone={tone}>{label}</Chip>
-        {!o.current && <span className="text-[10px] font-semibold text-slate-500">no longer found by the latest analysis</span>}
+        {!o.current && (
+          <span className="text-[10px] font-semibold text-slate-500">
+            {o.tracking?.clearedWindow
+              ? `not found since the week of ${day(o.tracking.clearedWindow)}${o.tracking.clearedReason === "rules_changed" ? " (the rules that found it changed)" : " (the answers no longer show it)"}`
+              : "no longer found by the latest analysis"}
+          </span>
+        )}
       </div>
       <h4 className="text-sm font-bold text-slate-900">{o.title}</h4>
+      {o.tracking?.firstWindow && (
+        <p className="text-[11px] text-slate-500" title={o.tracking.weekList.map((w) => `week of ${day(w)}`).join(", ")}>
+          {o.tracking.weeks <= 1 ? `Found in 1 week — ${day(o.tracking.firstWindow)}` : `Found in ${o.tracking.weeks} weeks — first ${day(o.tracking.firstWindow)}, last ${day(o.tracking.lastWindow!)}`}
+          {o.current && o.tracking.weeks > 1 ? " · persisting" : ""}
+          {o.tracking.evidenceRecords > 1 ? ` · ${o.tracking.evidenceRecords} weekly evidence records kept` : ""}
+        </p>
+      )}
       {o.targetUrl && (
         <p className="text-[11px]">
           Target: <SafeLink href={o.targetUrl}>{o.targetUrl}</SafeLink>

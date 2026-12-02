@@ -322,6 +322,8 @@ export interface GeoAnswer {
   finishedAt: string | null
   instruction: { version: string; text: string } | null
   citations: GeoCitation[]
+  /** What the engine reported it searched for (3C). null: answered before capture existed, or not reported. */
+  searchQueries: { reported: boolean | null; list: Array<{ position: number; query: string; field: string; model: string | null }> }
 }
 
 export async function loadGeoAnswer(siteId: string, requestId: string): Promise<GeoAnswer | null> {
@@ -350,6 +352,9 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
     `SELECT id, content_type, bytes, sha256, uploaded_by, uploaded_at FROM geo.attachments WHERE request_id = $1 AND site_id = $2 ORDER BY uploaded_at`,
     [requestId, siteId]
   )
+  const { rows: sq } = await db
+    .query(`SELECT position, query, source_field, model FROM geo.search_queries WHERE request_id = $1 AND site_id = $2 ORDER BY position`, [requestId, siteId])
+    .catch(() => ({ rows: [] as Array<{ position: number; query: string; source_field: string; model: string | null }> }))
   const iso = (d: Date | string | null) => (d ? (typeof d === "string" ? d : d.toISOString()) : null)
   return {
     id: r.id,
@@ -394,6 +399,10 @@ export async function loadGeoAnswer(siteId: string, requestId: string): Promise<
     startedAt: iso(r.started_at),
     finishedAt: iso(r.finished_at),
     instruction: r.instruction,
+    searchQueries: {
+      reported: typeof r.queries_reported === "boolean" ? r.queries_reported : null,
+      list: sq.map((q) => ({ position: q.position, query: q.query, field: q.source_field, model: q.model })),
+    },
     citations: cites.map((c) => ({
       kind: c.kind,
       rawUrl: c.raw_url,
