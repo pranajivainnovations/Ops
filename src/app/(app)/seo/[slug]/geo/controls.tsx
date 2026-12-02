@@ -578,6 +578,41 @@ const CHECK: Record<string, [string, string]> = {
   unchecked: ["Not checked", "text-amber-700"],
 }
 
+/** What to paste and how it is checked — shown for whichever provider is selected. */
+const KEY_HELP: Record<string, { placeholder: string; lines: string[] }> = {
+  openai: {
+    placeholder: "sk-…",
+    lines: [
+      "OpenAI keys start with “sk-”.",
+      "Checked on save with two calls that cannot be billed (listing models, and an empty Responses request). A restricted key works as long as it has the Responses API permission; “List models” is not needed.",
+    ],
+  },
+  gemini: {
+    placeholder: "AQ.… or AIza…",
+    lines: [
+      "Google Gemini keys start with “AQ.” (new AI Studio keys, since May 2026) or “AIza” (older standard keys). Create it in a separate Google project used only for GEO.",
+      "Not checked on save: Google offers no free way to test a key, so it shows “Validation pending” until the approved smoke test proves it works.",
+    ],
+  },
+  anthropic: { placeholder: "sk-ant-…", lines: ["Anthropic keys start with “sk-ant-”. Saved now, checked when the Claude connection arrives (stage 4)."] },
+  perplexity: { placeholder: "pplx-…", lines: ["Perplexity keys start with “pplx-”. Saved now, checked when the Perplexity connection arrives (stage 4)."] },
+}
+
+function KeyHint({ provider }: { provider: string }) {
+  const help = KEY_HELP[provider]
+  if (!help) return null
+  return (
+    <div className="space-y-1 text-[11px] text-slate-500">
+      {help.lines.map((l) => (
+        <p key={l}>{l}</p>
+      ))}
+    </div>
+  )
+}
+
+/** "Not checked" reads as a fault for Gemini, where no free check exists; there it is simply pending. */
+const checkLabel = (provider: string, status: string) => (provider === "gemini" && status === "unchecked" ? "Validation pending" : (CHECK[status]?.[0] ?? status))
+
 const fmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })
 
 export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: KeyEvent[]; people: Record<string, string> }) {
@@ -602,7 +637,7 @@ export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: K
               {k.source === "ops" && (
                 <span title={k.checkNote ?? undefined}>
                   Key entered in OPS · ends {k.last4 || "…"} · {who(k.savedBy)}
-                  {k.checkStatus && <b className={`ml-1 ${CHECK[k.checkStatus]?.[1] ?? ""}`}>· {CHECK[k.checkStatus]?.[0] ?? k.checkStatus}</b>}
+                  {k.checkStatus && <b className={`ml-1 ${CHECK[k.checkStatus]?.[1] ?? ""}`}>· {checkLabel(k.provider, k.checkStatus)}</b>}
                 </span>
               )}
               {k.source === "none" && (
@@ -660,7 +695,7 @@ export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: K
             spellCheck={false}
             value={key}
             onChange={(e) => setKey(e.target.value)}
-            placeholder="Paste the key from the provider's GEO project"
+            placeholder={KEY_HELP[provider]?.placeholder ?? "Paste the key from the provider's GEO project"}
             className={`${box} font-mono`}
           />
         </label>
@@ -673,10 +708,7 @@ export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: K
       {keys.some((k) => k.source === "ops" && k.checkStatus === "no_responses_permission") && !result?.warning && (
         <p className="max-w-2xl rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{keys.find((k) => k.checkStatus === "no_responses_permission")?.checkNote}</p>
       )}
-      <p className="text-[11px] text-slate-500">
-        Checked on save with two calls that cannot be billed (listing models, and an empty Responses request). A restricted key works as long as it has the
-        Responses API permission; “List models” is not needed.
-      </p>
+      <KeyHint provider={provider} />
       {events.length > 0 && (
         <details className="text-[11px] text-slate-600">
           <summary className="cursor-pointer font-semibold">Key history ({events.length})</summary>
@@ -684,7 +716,7 @@ export function ApiKeys({ keys, events, people }: { keys: KeyStatus[]; events: K
             {events.map((e, i) => (
               <li key={i}>
                 {fmt.format(new Date(e.at))} · {keys.find((k) => k.provider === e.provider)?.label ?? e.provider} key ending {e.last4 || "…"} {e.action} by {who(e.actor)}
-                {e.checkStatus ? ` · ${CHECK[e.checkStatus]?.[0] ?? e.checkStatus}` : ""}
+                {e.checkStatus ? ` · ${checkLabel(e.provider, e.checkStatus)}` : ""}
               </li>
             ))}
           </ul>
