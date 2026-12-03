@@ -102,6 +102,8 @@ export interface WeeklyReport {
   alertPreview: Array<{ severity: AlertRow["severity"]; title: string }> | null
   /** Absent on reports frozen before connection readiness was added. */
   connections?: SearchConnection[]
+  /** Sprint 4; absent on reports frozen before it. */
+  improvements?: import("./intervention-types").ImprovementsDigest
   blockers: string[]
 }
 

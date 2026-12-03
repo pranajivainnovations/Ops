@@ -5,7 +5,8 @@ import { geoReady, loadOpsPeople } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { when } from "../../../../ui"
-import { geoInterventions } from "../../intervention-actions"
+import { geoInterventions, geoProposals } from "../../intervention-actions"
+import { ProposalActions } from "../../intervention-controls"
 import { ACTION_LABEL, STATUS_LABEL, ivRef } from "../../intervention-labels"
 import type { ActionType, InterventionStatus } from "../../intervention-types"
 import { Chip } from "../../intel-ui"
@@ -36,6 +37,7 @@ export default async function ImprovementsPage({
   if (!site) notFound()
   const base = `/seo/${site.slug}`
   const res = await geoInterventions(site.id)
+  const queue = await geoProposals(site.id)
   const all = res.data?.interventions ?? []
   const people = await loadOpsPeople(all.map((i) => i.ownerId))
   const shown = all.filter(
@@ -182,6 +184,50 @@ export default async function ImprovementsPage({
             </table>
           </div>
         )}
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+        <div>
+          <h3 className="text-xs font-bold text-slate-900">Review queue — proposed groups ({queue.data?.proposals.length ?? 0})</h3>
+          <p className="max-w-3xl text-[11px] text-slate-500">
+            The {queue.data?.opportunities ?? 0} current opportunities, grouped by page and kind of change. A proposal only: nothing is created, merged or approved until you review
+            it — you can split a group, change the page or the kind of change on the next screen. API and consumer-app evidence stay counted separately. Ordered P0 (facts,
+            findability) → P1 (purchase, ritual, ingredient, corporate) → P2.
+            {queue.data?.alreadyLinked.length ? ` ${queue.data.alreadyLinked.length} opportunit${queue.data.alreadyLinked.length === 1 ? "y is" : "ies are"} already in an open improvement and not proposed again.` : ""}
+          </p>
+        </div>
+        {queue.error && <p className="text-xs text-rose-700">{queue.error}</p>}
+        <ul className="divide-y divide-slate-100">
+          {(queue.data?.proposals ?? []).map((g) => (
+            <li key={g.key} className="space-y-1.5 py-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Chip tone={g.priority === 0 ? "rose" : g.priority === 1 ? "amber" : "slate"}>P{g.priority}</Chip>
+                <Chip tone="violet">{ACTION_LABEL[g.actionType]}</Chip>
+                {g.noConfidentPage && <Chip tone="amber">No confident page — review existing pages first</Chip>}
+                {g.sprint5 && <Chip tone="slate">Sprint 5 — tracked only</Chip>}
+                {g.reuse && <Chip tone="sky">Same page and kind as {ivRef(g.reuse.number)}</Chip>}
+                <span className="text-xs font-semibold text-slate-900">{g.title}</span>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                {g.target ? short(g.target) : "no page"} · {g.promptKeys.join(", ")} · {g.opportunities.length} opportunit{g.opportunities.length === 1 ? "y" : "ies"} (API {g.counts.api}, consumer apps {g.counts.app}) ·
+                coverage: {g.brief.coverage.map((c) => `${c.key} ${c.class?.replace(/_/g, " ") ?? "—"}`).join(", ") || "—"}
+              </p>
+              {g.decisionNeeded && <p className="text-[11px] text-amber-700">{g.decisionNeeded}</p>}
+              <details className="text-[11px]">
+                <summary className="cursor-pointer font-semibold text-slate-600">Opportunities in this group</summary>
+                <ul className="mt-1 space-y-0.5 text-slate-600">
+                  {g.opportunities.map((o) => (
+                    <li key={o.id}>
+                      <b>{o.promptKeys.join(", ")}</b> {o.title} · {o.cohort === "app" ? "consumer app" : "API"} · {o.status} · found in {o.weeks || 1} week{o.weeks > 1 ? "s" : ""} · {o.answers} answer
+                      {o.answers === 1 ? "" : "s"}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <ProposalActions siteId={site.id} base={base} ids={g.opportunities.map((o) => o.id)} reuse={g.reuse} type={g.actionType} priority={g.priority} title={g.title} />
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )

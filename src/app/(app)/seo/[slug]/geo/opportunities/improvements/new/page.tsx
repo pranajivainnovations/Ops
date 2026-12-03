@@ -7,15 +7,17 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { geoOpportunities } from "../../../intel-actions"
 import { CreateIntervention, type Candidate } from "../../../intervention-controls"
+import { ACTION_LABEL } from "../../../intervention-labels"
+import type { ActionType } from "../../../intervention-types"
 import { GeoNav } from "../../../ui"
 
 export const dynamic = "force-dynamic"
 
 /** Plan an improvement from one or more opportunities (?opp=<id>, repeatable). Recording only. */
-export default async function NewImprovementPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ opp?: string | string[] }> }) {
+export default async function NewImprovementPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ opp?: string | string[]; type?: string; priority?: string; title?: string }> }) {
   if (!(await monitorReady()) || !(await geoReady())) notFound()
   const { slug } = await params
-  const { opp } = await searchParams
+  const { opp, type, priority, title } = await searchParams
   const site = await loadSite(slug)
   if (!site) notFound()
   const base = `/seo/${site.slug}`
@@ -45,7 +47,14 @@ export default async function NewImprovementPage({ params, searchParams }: { par
           </p>
         </div>
         {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
-        <CreateIntervention siteId={site.id} base={base} candidates={candidates} preselected={pre} people={people} />
+        <CreateIntervention
+          siteId={site.id}
+          base={base}
+          candidates={candidates}
+          preselected={pre}
+          people={people}
+          defaults={{ title: title?.slice(0, 200), type: type && type in ACTION_LABEL ? (type as ActionType) : undefined, priority: priority && /^[012]$/.test(priority) ? priority : undefined }}
+        />
       </section>
     </div>
   )

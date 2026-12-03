@@ -8,10 +8,10 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 import { when } from "../../../../../ui"
 import { geoOpportunities } from "../../../intel-actions"
 import { AnswerLink, Chip, SafeLink } from "../../../intel-ui"
-import { geoIntervention } from "../../../intervention-actions"
-import { BaselineButton, DetailsForm, ScopeForm, StatusActions, type Candidate } from "../../../intervention-controls"
+import { geoChecks, geoImpact, geoIntervention, geoOpenBoardTasks, geoRefs } from "../../../intervention-actions"
+import { BaselineButton, DetailsForm, FreezeWindow, LinksPanel, ScopeForm, StatusActions, type Candidate } from "../../../intervention-controls"
 import { ACTION_LABEL, STATUS_LABEL, ivRef } from "../../../intervention-labels"
-import type { InterventionEvent, LinkedOpportunity, SearchSource, Snapshot } from "../../../intervention-types"
+import type { Checks, CheckState, ImpactView, ImpactWindow, Intervention, InterventionEvent, Label, LinkedOpportunity, Rate, SearchSource, Snapshot } from "../../../intervention-types"
 import { GeoNav } from "../../../ui"
 
 export const dynamic = "force-dynamic"
@@ -200,6 +200,284 @@ function History({ events, people }: { events: InterventionEvent[]; people: Reco
   )
 }
 
+
+const LABEL: Record<Label, [string, "emerald" | "slate" | "rose" | "amber" | "sky"]> = {
+  improved: ["improved observed signal", "emerald"],
+  unchanged: ["unchanged", "slate"],
+  worse: ["worse", "rose"],
+  mixed: ["mixed", "amber"],
+  insufficient: ["insufficient data", "slate"],
+}
+const STATE: Record<CheckState, [string, string]> = { pass: ["✓", "text-emerald-700"], fail: ["✗", "text-rose-700"], awaiting: ["…", "text-amber-700"], na: ["–", "text-slate-400"] }
+const rate = (r: Rate | undefined | null) => (r && r.den ? `${r.num} of ${r.den}` : "—")
+
+/** What should happen next, from the status and the evidence. */
+function nextAction(iv: Intervention, checks: Checks | null, impact: ImpactView | null): string {
+  switch (iv.status) {
+    case "proposed":
+      return iv.expectedOutcome ? "Approve it (freezes the baseline), or close it as withdrawn." : "Set the success signal, then approve."
+    case "approved":
+      return "Start the work through its linked task; record it here once it is live."
+    case "in_progress":
+      return "Record it as live once the change is published (date, what changed, revision)."
+    case "implemented":
+      return checks?.summary === "pass"
+        ? "Automatic checks pass — confirm on the live page and mark verified."
+        : checks?.summary === "fail"
+          ? "An automatic check failed — fix the page, or verify with a reason if the check is wrong."
+          : "Waiting for the next daily SEO check of the page; then verify."
+    case "verified": {
+      const next = impact?.windows.find((w) => !impact.frozen.some((f) => f.milestone === `day${w.window}`))
+      if (!next?.due) return "All comparisons are in — review the outcome and close with a decision."
+      return next.due > new Date().toISOString().slice(0, 10)
+        ? `Wait for the ${next.window}-day comparison (window ends ${next.due}); then review the outcome and close.`
+        : `The ${next.window}-day window is over — it freezes itself once the final search data is in (at most a week), or freeze it now below.`
+    }
+    case "closed":
+      return `Closed — ${iv.closeDecision?.replace("_", " ") ?? "no decision recorded"}.`
+  }
+}
+
+function Summary({ iv, people, checks, impact }: { iv: Intervention; people: Record<string, string>; checks: Checks | null; impact: ImpactView | null }) {
+  const cell = "space-y-0.5"
+  const k = "text-[10px] font-bold uppercase tracking-wide text-slate-500"
+  return (
+    <div className="grid gap-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-800 sm:grid-cols-2 lg:grid-cols-5">
+      <div className={cell}>
+        <p className={k}>Status</p>
+        <Chip tone={STATUS_LABEL[iv.status][1]}>{STATUS_LABEL[iv.status][0]}</Chip>
+      </div>
+      <div className={cell}>
+        <p className={k}>Owner</p>
+        <p>{iv.ownerId ? (people[iv.ownerId] ?? "someone") : "none yet"}</p>
+        <p className="text-[11px] text-slate-500">due {day(iv.targetDate)}</p>
+      </div>
+      <div className={`${cell} lg:col-span-2`}>
+        <p className={k}>Success signal</p>
+        <p>{iv.expectedOutcome ?? <span className="text-amber-700">not set</span>}</p>
+      </div>
+      <div className={cell}>
+        <p className={k}>Live since</p>
+        <p>{iv.implementedAt ? when(iv.implementedAt) : "—"}</p>
+      </div>
+      <div className="sm:col-span-2 lg:col-span-5">
+        <p className={k}>Next</p>
+        <p className="font-semibold">{nextAction(iv, checks, impact)}</p>
+      </div>
+    </div>
+  )
+}
+
+/** Implemented → verified → indexed → cited: four separate facts, each with its own evidence. */
+function Ladder({ iv, checks }: { iv: Intervention; checks: Checks | null }) {
+  const st = checks?.stages
+  const indexed = st?.indexed ?? []
+  const items: Array<[string, boolean, string]> = [
+    ["Implemented", Boolean(iv.implementedAt), iv.implementedAt ? `recorded live ${when(iv.implementedAt)}${iv.revision ? ` · ${iv.revision}` : ""}` : "not recorded"],
+    [
+      "Verified",
+      Boolean(iv.verifiedAt),
+      iv.verifiedAt ? `confirmed ${when(iv.verifiedAt)}` : checks?.summary ? `automatic checks: ${checks.summary === "pass" ? "pass" : checks.summary === "fail" ? "a check failed" : checks.summary === "awaiting" ? "awaiting the next crawl" : "n/a"}` : "—",
+    ],
+    [
+      "Indexed",
+      indexed.length > 0 && indexed.every((x) => x.state === "indexed_after_change"),
+      indexed.length
+        ? indexed.map((x) => (x.state === "indexed_after_change" ? `Google crawled it after the change (${when(x.lastCrawl)})` : x.state === "indexed_before_change" ? "indexed, last crawl before the change" : x.state === "not_indexed" ? `not indexed: ${x.coverage ?? ""}` : "no inspection since the change")).join("; ")
+        : "—",
+    ],
+    ["Cited", Boolean(st?.cited.at), st?.cited.at ? `exact page cited by ${st.cited.provider} on ${when(st.cited.at)}` : (st?.cited.note ?? "—")],
+  ]
+  return (
+    <ol className="grid gap-2 text-[11px] sm:grid-cols-4">
+      {items.map(([name, done, detail]) => (
+        <li key={name} className={`rounded-lg border p-2 ${done ? "border-emerald-200 bg-emerald-50/50" : "border-slate-200"}`}>
+          <p className={`font-bold ${done ? "text-emerald-800" : "text-slate-500"}`}>
+            {done ? "✓ " : ""}
+            {name}
+          </p>
+          <p className="text-slate-600">{detail}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Before and after, side by side: the baseline, then each window (frozen if frozen, else worked out now). */
+function BeforeAfter({ impact, siteId, id }: { impact: ImpactView; siteId: string; id: string }) {
+  const win = (n: number): { w: ImpactWindow; frozen: boolean } => {
+    const f = [...impact.frozen].reverse().find((x) => x.milestone === `day${n}`)
+    return f ? { w: f.body, frozen: true } : { w: impact.windows.find((x) => x.window === n)!, frozen: false }
+  }
+  const cols = [7, 14, 28].map((n) => ({ n, ...win(n) }))
+  const first = cols[0].w
+  const providers = [...new Set(cols.flatMap((c) => (c.w.geo ?? []).map((g) => g.provider)))]
+  const urls = (first.search?.google.pages ?? []).map((p) => p.url)
+  const Cell = ({ label, text, why }: { label: Label; text: string; why?: string | null }) => (
+    <td className="px-2 py-1.5 align-top">
+      <div>{text}</div>
+      <Chip tone={LABEL[label][1]} title={why ?? undefined}>
+        {LABEL[label][0]}
+      </Chip>
+    </td>
+  )
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[11px] tabular-nums">
+          <thead className="text-[10px] uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="px-2 py-1">Signal</th>
+              <th className="px-2 py-1">Before</th>
+              {cols.map((c) => (
+                <th key={c.n} className="px-2 py-1">
+                  After {c.n} days {c.frozen ? "· frozen" : `· due ${c.w.due ?? "—"}`}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {providers.map((p) => {
+              const g = (c: (typeof cols)[number]) => c.w.geo?.find((x) => x.provider === p)
+              const before = cols.map(g).find((x) => x?.before)?.before ?? null
+              return (
+                <tr key={p}>
+                  <td className="px-2 py-1.5 align-top">
+                    <b>{p === "openai" ? "OpenAI" : p === "gemini" ? "Gemini" : p} API</b> — exact page cited · named · cites site
+                  </td>
+                  <td className="px-2 py-1.5 align-top">{before ? `${rate(before.citesTarget)} · ${rate(before.brandNamed)} · ${rate(before.citesOwnSite)}` : "—"}</td>
+                  {cols.map((c) => {
+                    const x = g(c)
+                    return x ? <Cell key={c.n} label={x.label} text={x.after ? `${rate(x.after.citesTarget)} · ${rate(x.after.brandNamed)} · ${rate(x.after.citesOwnSite)}` : "—"} why={x.why} /> : <td key={c.n} className="px-2 py-1.5">—</td>
+                  })}
+                </tr>
+              )
+            })}
+            {(["google", "bing"] as const).flatMap((src) =>
+              urls.map((u) => {
+                const pg = (c: (typeof cols)[number]) => c.w.search?.[src].pages.find((x) => x.url === u)
+                return (
+                  <tr key={`${src}${u}`}>
+                    <td className="px-2 py-1.5 align-top">
+                      <b>{src === "google" ? "Google" : "Bing"}</b> {short(u)} — impressions · clicks
+                    </td>
+                    <td className="px-2 py-1.5 align-top text-slate-500">equal window before each →</td>
+                    {cols.map((c) => {
+                      const x = pg(c)
+                      return x ? <Cell key={c.n} label={x.label} text={`${x.before.impressions}→${x.after.impressions} · ${x.before.clicks}→${x.after.clicks}`} why={x.why} /> : <td key={c.n} className="px-2 py-1.5">—</td>
+                    })}
+                  </tr>
+                )
+              })
+            )}
+            {urls.map((u) => {
+              const pg = (c: (typeof cols)[number]) => c.w.pages?.find((x) => x.url === u)
+              return (
+                <tr key={`crawl${u}`}>
+                  <td className="px-2 py-1.5 align-top">
+                    <b>Verified crawler visits</b> {short(u)}
+                  </td>
+                  <td className="px-2 py-1.5 align-top text-slate-500">equal window before each →</td>
+                  {cols.map((c) => {
+                    const x = pg(c)
+                    return x ? <Cell key={c.n} label={x.crawlerVisits.label} text={`${x.crawlerVisits.before}→${x.crawlerVisits.after}`} /> : <td key={c.n} className="px-2 py-1.5">—</td>
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {(first.blockers?.length ?? 0) > 0 && <p className="text-[11px] text-amber-700">{first.blockers!.join(" ")}</p>}
+      {(first.overlaps?.length ?? 0) > 0 && <p className="text-[11px] text-amber-700">Overlapping on these pages: {first.overlaps!.map((o) => `${ivRef(o.number)} ${o.title}`).join(", ")} — effects cannot be told apart.</p>}
+      <p className="text-[10px] text-slate-500">
+        {first.note} AI answers: the 1st, 2nd and 4th weekly observation after the change against the frozen baseline. Search: equal final-day windows either side of the go-live day,
+        which is left out. Consumer-app captures since the change: {first.consumerAppCapturesSinceChange ?? 0} (a separate sample, not compared here).
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {cols.map((c) =>
+          c.w.due && new Date().toISOString().slice(0, 10) >= c.w.due ? <FreezeWindow key={c.n} siteId={siteId} id={id} window={c.n} frozen={c.frozen} /> : null
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ChecksPanel({ checks }: { checks: Checks }) {
+  if (!checks.live) return <p className="text-[11px] text-slate-500">{checks.note}</p>
+  return (
+    <div className="space-y-2 text-[11px]">
+      {(checks.pages ?? []).map((p) => (
+        <div key={p.url}>
+          <p className="font-semibold text-slate-700">
+            {short(p.url)} <span className="font-normal text-slate-500">· last checked {when(p.checkedAt)}</span>
+          </p>
+          <ul className="ml-3 space-y-0.5">
+            {Object.entries(p.checks).map(([k, c]) => (
+              <li key={k}>
+                <span className={STATE[c.state][1]}>{STATE[c.state][0]}</span> {k}: {c.detail}
+              </li>
+            ))}
+            {p.cms.map((c) => (
+              <li key={c.id}>
+                <span className={STATE[c.state][1]}>{STATE[c.state][0]}</span> CMS: {c.detail}
+              </li>
+            ))}
+            <li className="text-slate-500">IndexNow: {p.indexNow ? `submitted ${when(p.indexNow.at)} (${p.indexNow.ok ? "accepted" : "refused"}) — a submission is not indexing` : "no submission since the change"}</li>
+          </ul>
+        </div>
+      ))}
+      {(checks.deploys?.length ?? 0) > 0 && <p className="text-slate-600">Recorded website changes: {checks.deploys!.map((d) => `${d.kind} ${d.value}`).join(", ")}</p>}
+      <p className="text-[10px] text-slate-500">From the daily SEO check, page fingerprints, the sitemap, the CMS and IndexNow — no extra crawl and no forced recrawl.</p>
+    </div>
+  )
+}
+
+function BriefPanel({ iv }: { iv: Intervention }) {
+  const b = iv.brief
+  if (!b || !Object.keys(b).length) return <p className="text-[11px] text-slate-500">{iv.plan ? `Plan: ${iv.plan}` : "No brief (created before briefs existed)."}</p>
+  const list = (title: string, xs?: string[]) =>
+    xs?.length ? (
+      <div>
+        <p className="font-semibold text-slate-700">{title}</p>
+        <ul className="ml-4 list-disc">
+          {xs.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      </div>
+    ) : null
+  return (
+    <div className="space-y-2 text-[11px] text-slate-700">
+      {b.decisionNeeded && <p className="text-amber-700">{b.decisionNeeded}</p>}
+      {iv.plan && (
+        <p className="whitespace-pre-line">
+          <b>Plan:</b> {iv.plan}
+        </p>
+      )}
+      {b.intents?.map((x) => (
+        <p key={x.key}>
+          <b>{x.key}</b> “{x.question}” — intent: {x.intent.replace(/_/g, " ")}
+          {b.coverage?.find((c) => c.key === x.key) ? ` · coverage: ${b.coverage.find((c) => c.key === x.key)!.class?.replace(/_/g, " ") ?? "—"}` : ""}
+        </p>
+      ))}
+      {b.benefit && (
+        <p>
+          <b>What a reader gains:</b> {b.benefit}
+        </p>
+      )}
+      {b.evidence && (
+        <p className="text-slate-500">
+          Evidence: {b.evidence.opportunities} opportunit{b.evidence.opportunities === 1 ? "y" : "ies"}, {b.evidence.answers} answers ({Object.entries(b.evidence.byCohort).map(([k, v]) => `${k === "app" ? "consumer app" : "API"} ${v}`).join(", ")})
+        </p>
+      )}
+      {list("Editorial requirements", b.editorial)}
+      {list("Validation checklist", b.checklist)}
+      {list("Outcome signals", b.metrics)}
+    </div>
+  )
+}
+
 export default async function ImprovementPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   if (!(await monitorReady()) || !(await geoReady())) notFound()
   const { slug, id } = await params
@@ -223,6 +501,15 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
   const candidates: Candidate[] = (opps.opportunities ?? [])
     .filter((o) => o.current && o.status !== "rejected")
     .map((o) => ({ id: o.id, title: o.title, promptKeys: o.promptKeys, targetUrl: o.targetUrl, cohort: (o.evidence.cohort ?? (o.ruleKey.startsWith("app:") ? "app" : "api")) as "api" | "app", status: o.status }))
+  const live = Boolean(iv.implementedAt)
+  const [refs, checksRes, impactRes, openTasks] = await Promise.all([
+    geoRefs(site.id, iv.id),
+    live ? geoChecks(site.id, iv.id) : Promise.resolve({ data: undefined }),
+    live ? geoImpact(site.id, iv.id) : Promise.resolve({ data: undefined }),
+    geoOpenBoardTasks(),
+  ])
+  const checks = checksRes.data ?? null
+  const impact = impactRes.data ?? null
   const baselines = snapshots.filter((s) => s.milestone === "baseline")
   const latest = baselines.at(-1)
   const verification = snapshots.filter((s) => s.milestone === "verification").at(-1)
@@ -243,6 +530,7 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
           {iv.rolledBackAt && <Chip tone="rose">Rolled back {when(iv.rolledBackAt)}</Chip>}
         </div>
         <h3 className="text-sm font-bold text-slate-900">{iv.title}</h3>
+        <Summary iv={iv} people={people} checks={checks} impact={impact} />
         <p className="text-[11px] text-slate-600">
           {iv.targets.length ? (
             <>
@@ -257,7 +545,7 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
           ) : (
             "Outside the website — no page target."
           )}{" "}
-          · Questions: {iv.promptKeys.join(", ") || "none"} · Owner: {iv.ownerId ? (people[iv.ownerId] ?? "someone") : "none yet"} · Due: {day(iv.targetDate)}
+          · Questions: {iv.promptKeys.join(", ") || "none"}
         </p>
         {iv.overlapsWith.length > 0 && (
           <p className="text-[11px] text-amber-700">
@@ -265,25 +553,38 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
             credited to one of them alone.
           </p>
         )}
-        <p className="text-xs text-slate-800">
-          <b>Success signal:</b> {iv.expectedOutcome ?? <span className="text-amber-700">not set — needed before approval</span>}
-        </p>
-        {iv.plan && <p className="whitespace-pre-line text-xs text-slate-700">{iv.plan}</p>}
         {iv.implementedAt && (
-          <div className="rounded-lg bg-slate-50 p-3 text-[11px] text-slate-700">
-            <b>Live since {when(iv.implementedAt)}</b>
-            {iv.revision ? ` · revision ${iv.revision}` : ""} · pages: {iv.affectedUrls.map(short).join(", ") || "—"}
-            <div>{iv.changeSummary}</div>
-            <div className="text-slate-500">
-              {iv.verifiedAt ? `Verified ${when(iv.verifiedAt)}.` : "Not verified yet."} Live, verified, indexed and cited are separate: verification only confirms the change is on the page.
-            </div>
-          </div>
+          <p className="text-[11px] text-slate-700">
+            <b>What changed:</b> {iv.changeSummary} · pages: {iv.affectedUrls.map(short).join(", ") || "—"}
+            {iv.rolledBackAt ? ` · rolled back ${when(iv.rolledBackAt)}` : ""}
+          </p>
         )}
+        <Ladder iv={iv} checks={checks} />
         <StatusActions siteId={site.id} iv={iv} />
       </section>
 
-      <section className={section}>
-        <h4 className={h}>Opportunities it answers</h4>
+      {impact && (
+        <section className={section}>
+          <h4 className={h}>Before and after</h4>
+          <BeforeAfter impact={impact} siteId={site.id} id={iv.id} />
+        </section>
+      )}
+
+      <details className={section} open={iv.status === "approved" || iv.status === "in_progress"}>
+        <summary className={`${h} cursor-pointer`}>Brief and links — where the work happens</summary>
+        <BriefPanel iv={iv} />
+        {refs.data ? <LinksPanel siteId={site.id} id={iv.id} refs={refs.data} people={team} openTasks={openTasks} /> : <p className="text-xs text-rose-700">{refs.error}</p>}
+      </details>
+
+      {checks && (
+        <details className={section} open={iv.status === "implemented"}>
+          <summary className={`${h} cursor-pointer`}>Is it on the live page — automatic checks ({checks.summary ?? "n/a"})</summary>
+          <ChecksPanel checks={checks} />
+        </details>
+      )}
+
+      <details className={section}>
+        <summary className={`${h} cursor-pointer`}>Opportunities it answers ({opportunities.filter((o) => !o.unlinkedAt).length})</summary>
         {(["api", "app"] as const).map((c) => {
           const list = opportunities.filter((o) => o.cohort === c)
           if (!list.length) return null
@@ -296,10 +597,10 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
         })}
         {!opportunities.length && <p className="text-[11px] text-slate-500">None linked.</p>}
         <p className="text-[10px] text-slate-500">The opportunities keep their own decisions and weekly tracking; this improvement never changes them.</p>
-      </section>
+      </details>
 
-      <section className={section}>
-        <h4 className={h}>Baseline — before the change</h4>
+      <details className={section} open={iv.status === "approved" || iv.status === "proposed"}>
+        <summary className={`${h} cursor-pointer`}>Baseline — before the change {latest ? `(frozen ${when(latest.asOf)}${latest.retrospective ? ", retrospective" : ""})` : "(not frozen yet)"}</summary>
         {latest ? <Baseline s={latest} base={base} /> : <p className="text-[11px] text-slate-500">Not frozen yet. It is frozen automatically on approval.</p>}
         {baselines.length > 1 && (
           <details className="text-[11px]">
@@ -316,25 +617,21 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
         {beforeChange && iv.status !== "proposed" && <BaselineButton siteId={site.id} id={iv.id} has={Boolean(latest)} />}
         {verification && (
           <p className="text-[11px] text-slate-600">
-            Evidence also frozen at verification ({when(verification.asOf)}). Comparisons after 7, 14 and 28 days come with the impact stage.
+            Evidence also frozen at verification ({when(verification.asOf)}), with the automatic checks.
           </p>
         )}
-      </section>
+      </details>
 
-      <section className={section}>
-        <h4 className={h}>Details</h4>
+      <details className={section}>
+        <summary className={`${h} cursor-pointer`}>Details and scope</summary>
         <DetailsForm siteId={site.id} iv={iv} people={team} />
-      </section>
-
-      <section className={section}>
-        <h4 className={h}>Scope</h4>
         <ScopeForm siteId={site.id} iv={iv} linked={opportunities} candidates={candidates} />
-      </section>
+      </details>
 
-      <section className={section}>
-        <h4 className={h}>History</h4>
+      <details className={section}>
+        <summary className={`${h} cursor-pointer`}>History ({events.length})</summary>
         <History events={events} people={people} />
-      </section>
+      </details>
     </div>
   )
 }

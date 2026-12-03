@@ -250,6 +250,40 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
         </p>
       </section>
 
+      {r.improvements && (
+        <section className={section}>
+          <h3 className={h}>
+            Improvements —{" "}
+            <Link href={`${base}/geo/opportunities/improvements`} className="underline">
+              {r.improvements.open} open
+            </Link>
+          </h3>
+          {r.improvements.recentlyLive.length === 0 && r.improvements.followUps.length === 0 && r.improvements.outcomes.length === 0 ? (
+            <p className="text-xs text-slate-500">No change has gone live in the last 28 days.</p>
+          ) : (
+            <ul className="space-y-1 text-xs text-slate-700">
+              {r.improvements.recentlyLive.map((i) => (
+                <li key={`l${i.number}`}>
+                  IV-{i.number} {i.title} — live {when(i.implementedAt)}
+                  {i.verified ? " · verified" : " · not verified yet"}
+                </li>
+              ))}
+              {r.improvements.followUps.map((f) => (
+                <li key={`f${f.number}`} className="text-amber-800">
+                  IV-{f.number}: {f.items.join(", ")}
+                </li>
+              ))}
+              {r.improvements.outcomes.map((o) => (
+                <li key={`o${o.number}`}>
+                  IV-{o.number} {o.milestone.replace("day", "")}-day comparison: {Object.entries(o.labels.geo).map(([p, l]) => `${p} ${l}`).join(", ") || "no AI comparison"}
+                  {o.labels.search.google?.length ? ` · Google ${o.labels.search.google.join("/")}` : ""} — observed signals, not proof of cause
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className={section}>
         <h3 className={h}>
           Top proposals —{" "}
