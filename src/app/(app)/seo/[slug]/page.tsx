@@ -20,6 +20,7 @@ import { loadCrawlers, type Verification } from "@/lib/seo/crawlers"
 import { ConnectorKeys, EnabledToggle, IndexNowRetry, IndexNowScan, IndexNowSubmit, MuteControl, RefreshWhileRunning, RunNow, SearchImportControls, SiteSettingsForm } from "../controls"
 import { connectorKeys, loadFreshness } from "../monitor-actions"
 import { CATEGORY_LABEL, SEVERITY, Score, Sparkline, when } from "../ui"
+import { Ga4Card } from "./ga4-card"
 
 export const dynamic = "force-dynamic"
 
@@ -742,6 +743,8 @@ async function SearchPerformance({ site }: { site: SiteRow }) {
           </section>
         )
       })}
+
+      <Ga4Card siteId={site.id} slug={site.slug} />
 
       <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
         <h3 className="text-xs font-bold text-slate-900">Google index checks</h3>

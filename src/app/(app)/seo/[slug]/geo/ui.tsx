@@ -13,11 +13,12 @@ export function GeoNav({
   active,
 }: {
   base: string
-  active: "overview" | "readiness" | "trends" | "schedule" | "accuracy" | "compare" | "competitors" | "sources" | "facts" | "opportunities" | "topics" | "report" | "questions" | "settings" | "run" | "answer"
+  active: "overview" | "readiness" | "impact" | "trends" | "schedule" | "accuracy" | "compare" | "competitors" | "sources" | "facts" | "opportunities" | "topics" | "report" | "questions" | "settings" | "run" | "answer"
 }) {
   const tabs: Array<[typeof active, string, string]> = [
     ["overview", "Overview & runs", `${base}/geo`],
     ["readiness", "Readiness", `${base}/geo/readiness`],
+    ["impact", "Business Impact", `${base}/geo/impact`],
     ["trends", "Trends", `${base}/geo/trends`],
     ["schedule", "Schedule", `${base}/geo/schedule`],
     ["compare", "Compare", `${base}/geo/compare`],

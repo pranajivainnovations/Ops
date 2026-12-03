@@ -141,7 +141,7 @@ export async function loadSearchPerformance(siteId: string): Promise<SearchView>
   const s = site[0]?.s ?? {}
   const { rows: syncs } = await db.query(
     `SELECT source, trigger, status, rows_read, rows_added, rows_changed, inspections, error, started_at, finished_at, created_by
-       FROM seo.search_syncs WHERE site_id = $1 ORDER BY started_at DESC LIMIT 12`,
+       FROM seo.search_syncs WHERE site_id = $1 AND source IN ('google', 'bing') ORDER BY started_at DESC LIMIT 12`,
     [siteId]
   )
   const { rows: insp } = await db.query(
