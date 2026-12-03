@@ -1,3 +1,4 @@
+import type { KeywordWeek } from "./keyword-types"
 /** Shapes returned by the backend for Topics (3C), the weekly report and alerts (3F). */
 
 export type CoverageClass = "covered" | "authority_gap" | "indexing_issue" | "unverified_match" | "missing_information"
@@ -108,6 +109,7 @@ export interface WeeklyReport {
   externalAuthority?: import("./authority-types").ExternalAuthority
   /** Business Impact (weekly-v4, Sprint 6E); absent on reports frozen before it. */
   businessImpact?: BusinessWeek
+  keywordContent?: KeywordWeek | null
   /** Readiness (weekly-v3); absent on reports frozen before it. */
   readiness?: import("./readiness-types").ReadinessDigest
   blockers: string[]

@@ -9,6 +9,7 @@ import { Chip } from "../intel-ui"
 import { geoAlerts, geoWeekly, geoWeeklySnapshots } from "../report-actions"
 import { AlertActions, AlertSettingsForm, FreezeWeekly } from "../report-controls"
 import type { ExternalAuthority } from "../authority-types"
+import type { KeywordWeek } from "../keyword-types"
 import type { BusinessWeek, ConnectionState, Rate, SearchConnection, SearchWeek } from "../report-types"
 import { GeoNav, usd } from "../ui"
 
@@ -319,6 +320,8 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
       )}
 
       {r.businessImpact && <BusinessImpactSection b={r.businessImpact} base={base} section={section} h={h} />}
+
+      {r.keywordContent && <KeywordSection k={r.keywordContent} base={base} section={section} h={h} />}
 
       {r.externalAuthority && <ExternalAuthoritySection a={r.externalAuthority} base={base} section={section} h={h} />}
 
@@ -658,6 +661,64 @@ function BusinessImpactSection({ b, base, section, h }: { b: BusinessWeek; base:
           <li key={x}>{x}</li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+/** 6F: what search showed this week, what is waiting for a decision, and which improvements came from it. */
+function KeywordSection({ k, base, section, h }: { k: KeywordWeek; base: string; section: string; h: string }) {
+  const num = (v: number | null | undefined) => (v == null ? "N/A" : v.toLocaleString("en-IN"))
+  const p = "text-xs text-slate-700"
+  return (
+    <section className={section}>
+      <h3 className={h}>
+        Keywords &amp; content —{" "}
+        <Link href={`${base}/geo/keywords`} className="underline">
+          details
+        </Link>
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {k.engines.map((e) =>
+          e.state === "no data" ? (
+            <p key={e.engine} className={p}>
+              <strong>{e.engine === "google" ? "Google" : "Bing"}</strong>: no final search data imported.
+            </p>
+          ) : (
+            <div key={e.engine} className="space-y-1">
+              <p className={p}>
+                <strong>{e.engine === "google" ? "Google" : "Bing"}</strong> {e.window.from} to {e.window.to}: {num(e.totals.clicks)} clicks, {num(e.totals.impressions)} impressions
+                {e.coverage.daysWithData < 7 ? ` (data for ${e.coverage.daysWithData} of 7 days)` : ""}.
+              </p>
+              {e.newQueries.length > 0 && <p className="text-[11px] text-slate-600">New queries: {e.newQueries.map((q) => `${q.query} (${num(q.impressions)})`).join(", ")}</p>}
+              {e.watchMoves.length > 0 && (
+                <p className="text-[11px] text-slate-600">Watched phrases moving: {e.watchMoves.map((q) => `${q.query} ${q.status} (${num(q.previous)} → ${num(q.impressions)})`).join(", ")}</p>
+              )}
+            </div>
+          )
+        )}
+      </div>
+      <p className={p}>
+        {k.watchlist} watched phrase{k.watchlist === 1 ? "" : "s"} · {k.openCandidates} observed candidate{k.openCandidates === 1 ? "" : "s"} awaiting a decision · {k.contentGaps} quer
+        {k.contentGaps === 1 ? "y" : "ies"} with no confident page · {k.linkSuggestions == null ? "internal links not crawled yet" : `${k.linkSuggestions} linking idea${k.linkSuggestions === 1 ? "" : "s"}`}
+      </p>
+      {k.seasonalAhead && k.seasonalAhead.length > 0 && (
+        <p className="text-[11px] text-slate-600">
+          Coming up (Ritucharya calendar, planned):{" "}
+          {k.seasonalAhead.map((m) => `${new Date(`${m.from}T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" })} — ${m.hinduMonths.join(" / ")}, ${m.ritu} (${m.undecided} of ${m.ideas} ideas undecided)`).join("; ")}
+        </p>
+      )}
+      {k.reviewCandidates.length > 0 && (
+        <ul className="list-disc pl-4 text-[11px] text-slate-600">
+          {k.reviewCandidates.map((c) => (
+            <li key={c.phrase + c.kind}>
+              {c.phrase} — {c.kind}
+              {c.engine ? ` (${c.engine === "google" ? "Google" : "Bing"})` : ""}: {c.why}
+            </li>
+          ))}
+        </ul>
+      )}
+      {k.improvements.length > 0 && <p className="text-[11px] text-slate-600">Improvements from search: {k.improvements.map((i) => `IV-${i.number} ${i.phrase} (${i.status})`).join(", ")}</p>}
+      {k.caveats.length > 0 && <p className="text-[11px] text-amber-700">{k.caveats.join(" ")}</p>}
     </section>
   )
 }
