@@ -9,7 +9,7 @@ import { Chip } from "../intel-ui"
 import { geoAlerts, geoWeekly, geoWeeklySnapshots } from "../report-actions"
 import { AlertActions, AlertSettingsForm, FreezeWeekly } from "../report-controls"
 import type { ExternalAuthority } from "../authority-types"
-import type { ConnectionState, Rate, SearchConnection, SearchWeek } from "../report-types"
+import type { BusinessWeek, ConnectionState, Rate, SearchConnection, SearchWeek } from "../report-types"
 import { GeoNav, usd } from "../ui"
 
 export const dynamic = "force-dynamic"
@@ -318,6 +318,8 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
         </section>
       )}
 
+      {r.businessImpact && <BusinessImpactSection b={r.businessImpact} base={base} section={section} h={h} />}
+
       {r.externalAuthority && <ExternalAuthoritySection a={r.externalAuthority} base={base} section={section} h={h} />}
 
       <section className={section}>
@@ -569,6 +571,93 @@ function ExternalAuthoritySection({ a, base, section, h }: { a: ExternalAuthorit
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+const BI_STATE: Record<BusinessWeek["state"], string> = {
+  not_connected: "Not connected",
+  blocked: "Blocked",
+  off: "Import off",
+  failing: "Last import failed",
+  no_data: "No data yet",
+  connected: "Measured",
+}
+
+/** 6E — Business Impact for the last 7 complete GA4 days. Same views as GEO → Business Impact. */
+function BusinessImpactSection({ b, base, section, h }: { b: BusinessWeek; base: string; section: string; h: string }) {
+  const g = b.ga4
+  const num = (v: number | null | undefined) => (v == null ? "N/A" : v.toLocaleString("en-IN"))
+  const inr = (v: number | null | undefined) => (v == null ? "N/A" : `₹${v.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`)
+  const vs = (p: number | null) => (p == null ? "no earlier data" : `before ${p.toLocaleString("en-IN")}`)
+  const p = "text-xs text-slate-700"
+  return (
+    <section className={section}>
+      <h3 className={h}>
+        Business impact —{" "}
+        <Link href={`${base}/geo/impact?days=7`} className="underline">
+          details
+        </Link>{" "}
+        <Chip tone={b.state === "connected" ? "emerald" : b.state === "failing" || b.state === "blocked" ? "rose" : "slate"}>{BI_STATE[b.state]}</Chip>
+      </h3>
+      {b.note && <p className="text-[11px] text-amber-700">{b.note}</p>}
+      {g ? (
+        <>
+          <p className="text-[11px] text-slate-500">
+            GA4, {g.window.from} to {g.window.to} (complete days{g.coverage && !g.coverage.complete ? `; data for ${g.coverage.daysWithData} of ${g.coverage.daysExpected} days` : ""}).
+          </p>
+          <p className={p}>
+            <b>{num(g.sessions.current)}</b> sessions ({vs(g.sessions.previous)}) · {g.users ? `${num(g.users.totalUsers)} users` : "users N/A"} · Organic Search {num(g.organicSearch.sessions)} · Organic Social{" "}
+            {num(g.organicSocial.sessions)}
+          </p>
+          <p className={p}>
+            AI Assistant: <b>{num(g.aiAssistant.sessions)}</b>
+            {g.aiAssistant.sources.length ? ` (${g.aiAssistant.sources.map((s) => `${s.provider ?? s.source} ${s.sessions}`).join(", ")})` : g.aiAssistant.observed === false ? " — none observed" : ""}
+            {g.aiElsewhere.length ? ` · AI tools in other channels, not added: ${g.aiElsewhere.map((e) => `${e.source} ${e.sessions}`).join(", ")}` : ""}
+          </p>
+          {g.provisional && (
+            <p className="text-[11px] text-slate-500">
+              Provisional {g.provisional.from} to {g.provisional.to}: {num(g.provisional.site.sessions)} sessions, {num(g.provisional.ai.sessions)} AI Assistant — not added above.
+            </p>
+          )}
+          {g.landingPages.length > 0 && (
+            <p className={p}>
+              Top landing pages:{" "}
+              {g.landingPages.map((l, i) => (
+                <span key={l.path}>
+                  {i > 0 && " · "}
+                  <span className="font-mono text-[11px]">{l.path}</span> {num(l.sessions)}
+                  {l.aiSessions ? ` (AI ${l.aiSessions})` : ""}
+                  {l.improvements.length ? ` [${l.improvements.map((n) => `IV-${n}`).join(", ")}]` : ""}
+                </span>
+              ))}
+            </p>
+          )}
+          <p className={p}>
+            Shopping events: {g.shopping.filter((e) => e.current > 0).map((e) => `${e.event} ${e.current}`).join(" · ") || "none"} · Corporate enquiries:{" "}
+            {g.leads?.state === "instrumented" ? num(g.leads.current) : "not measured yet (N/A)"} · GA4 measured {num(g.measured?.purchases)} purchase(s), {inr(g.measured?.revenue)}
+          </p>
+        </>
+      ) : (
+        <p className="text-xs text-slate-500">GA4 figures: N/A — {BI_STATE[b.state].toLowerCase()}.</p>
+      )}
+      {b.ops.orders && (
+        <p className={p}>
+          OPS orders{b.ops.window ? ` ${b.ops.comparedFrom ?? b.ops.window.from} to ${b.ops.window.to}` : ""}: <b>{num(b.ops.orders.placed.orders)}</b> placed ({inr(b.ops.orders.placed.valueInr)}),{" "}
+          {num(b.ops.orders.cancelled.orders)} cancelled, {num(b.ops.orders.collected.orders)} collected ({inr(b.ops.orders.collected.valueInr)}); COD {num(b.ops.orders.cod.orders)} · prepaid{" "}
+          {num(b.ops.orders.prepaid.orders)}
+          {b.ops.orders.excludedTests ? ` · ${b.ops.orders.excludedTests} test order(s) left out` : ""}
+          {b.ops.difference ? ` · difference from GA4: ${b.ops.difference.orders} order(s), ${inr(b.ops.difference.valueInr)}` : ""}
+        </p>
+      )}
+      {(b.improvementsWithGa4?.length ?? 0) > 0 && (
+        <p className={p}>Improvements with GA4 outcomes: {b.improvementsWithGa4!.map((i) => `IV-${i.number} ${i.milestone}: ${i.ga4.join("/")}`).join(" · ")}</p>
+      )}
+      <ul className="list-disc space-y-0.5 pl-4 text-[10px] text-slate-500">
+        {[...(g?.notes ?? []), ...(b.ops.notes ?? [])].map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
     </section>
   )
 }

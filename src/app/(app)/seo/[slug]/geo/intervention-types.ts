@@ -237,12 +237,24 @@ export interface SearchSide {
   impressions: number
   position: number | null
 }
+export interface Ga4Side {
+  from: string
+  to: string
+  daysWithData: number
+  sessions: number
+  engagedSessions: number
+  keyEvents: number
+  purchases: number
+  aiAssistantSessions: number
+}
 export interface ImpactWindow {
   window: number
   live: boolean
   changeAt?: string
   due?: string
   search?: Record<"google" | "bing", { finalThrough: string | null; complete: boolean; pages: Array<{ url: string; before: SearchSide; after: SearchSide; label: Label; why: string | null }> }>
+  /** 6D: GA4 landing-page sessions (impact-v2). Absent in snapshots frozen before it existed. */
+  analytics?: { finalThrough: string | null; definition: string; pages: Array<{ url: string; path: string; before: Ga4Side; after: Ga4Side; label: Label; why: string | null }> }
   geo?: Array<{ provider: string; before: ObsSummary | null; after: ObsSummary | null; label: Label; why: string | null }>
   consumerAppCapturesSinceChange?: number
   pages?: Array<{ url: string; index: { before: { verdict?: string; coverage?: string } | null; after: { verdict: string | null; coverage: string | null; inspectedAt: string } | null }; crawlerVisits: { before: number; after: number; label: Label } }>

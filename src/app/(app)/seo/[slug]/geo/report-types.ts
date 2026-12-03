@@ -106,6 +106,8 @@ export interface WeeklyReport {
   improvements?: import("./intervention-types").ImprovementsDigest
   /** Sprint 5E; absent on reports frozen before it. No overall score on purpose. */
   externalAuthority?: import("./authority-types").ExternalAuthority
+  /** Business Impact (weekly-v4, Sprint 6E); absent on reports frozen before it. */
+  businessImpact?: BusinessWeek
   /** Readiness (weekly-v3); absent on reports frozen before it. */
   readiness?: import("./readiness-types").ReadinessDigest
   blockers: string[]
@@ -127,4 +129,37 @@ export interface WeeklySnapshotRow {
   reason: string | null
   createdBy: string
   createdAt: string
+}
+
+/** 6E — last 7 complete GA4 days and OPS orders. ga4 is null when GA4 is not connected / has no data (never zero). */
+export interface BusinessWeek {
+  state: "not_connected" | "blocked" | "off" | "failing" | "no_data" | "connected"
+  note: string | null
+  ga4: {
+    window: { days: number; from: string; to: string; prevFrom: string; prevTo: string }
+    coverage?: { daysWithData: number; daysExpected: number; complete: boolean; thresholded: boolean; otherRowLoss: boolean; sampled: boolean }
+    trackingSince?: string
+    sessions: { current: number; previous: number | null }
+    engagementRate: number | null
+    users: { totalUsers: number; activeUsers: number } | null
+    aiAssistant: { sessions: number; sources: Array<{ source: string; provider: string | null; sessions: number }>; observed?: boolean }
+    aiElsewhere: Array<{ source: string; channel: string; sessions: number }>
+    organicSearch: { sessions: number; previous: number | null }
+    organicSocial: { sessions: number; previous: number | null }
+    landingPages: Array<{ path: string; sessions: number; aiSessions: number; improvements: number[]; opportunities: number }>
+    shopping: Array<{ event: string; current: number; previous: number | null }>
+    leads: { state: "instrumented" | "not_instrumented"; current: number | null; previous: number | null } | null
+    measured: { purchases: number; revenue: number; keyEvents: number } | null
+    provisional: { from: string; to: string; site: { sessions: number }; ai: { sessions: number } } | null
+    notes: string[]
+  } | null
+  ops: {
+    window: { from: string; to: string } | null
+    comparedFrom: string | null
+    orders?: { placed: { orders: number; valueInr: number }; cancelled: { orders: number; valueInr: number }; collected: { orders: number; valueInr: number }; cod: { orders: number; valueInr: number }; prepaid: { orders: number; valueInr: number }; excludedTests: number }
+    ga4: { purchases: number; revenueInr: number } | null | undefined
+    difference: { orders: number; valueInr: number } | null | undefined
+    notes?: string[]
+  }
+  improvementsWithGa4?: Array<{ number: number; title: string; milestone: string; ga4: string[] }>
 }

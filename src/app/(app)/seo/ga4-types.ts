@@ -63,9 +63,12 @@ export interface AcquisitionView {
   note?: string
   coverage?: Coverage
   previousCoverage?: Coverage
-  site?: { current: Sums; previous: Sums }
+  /** First day GA4 has data; earlier days were not tracked (never zero). */
+  trackingSince?: string
+  /** null when GA4 was not collecting in the previous period. */
+  site?: { current: Sums; previous: Sums | null }
   users?: { totalUsers: number; activeUsers: number; from: string; to: string } | null
-  channels?: Array<{ name: string; ai: boolean; current: Sums; previous: Sums }>
+  channels?: Array<{ name: string; ai: boolean; current: Sums; previous: Sums | null }>
   ai?: {
     label: string
     native: Sums | null
@@ -74,15 +77,25 @@ export interface AcquisitionView {
     elsewhere: Array<Sums & { provider: string; channel: string; source: string }>
   }
   sources?: Array<Sums & { channel: string; source: string; medium: string }>
-  landingPages?: Array<{ path: string; inInventory: boolean; current: Sums; aiSessions: number }>
+  landingPages?: Array<{ path: string; inInventory: boolean; current: Sums; aiSessions: number; links: LandingLinks | null }>
+  /** Days after the last final day, labelled provisional, never added to the period. */
+  provisional?: { from: string; to: string; site: Sums; ai: { sessions: number; sources: Array<{ provider: string | null; source: string; medium: string; sessions: number }> } } | null
   notes?: string[]
+}
+
+export interface LandingLinks {
+  seoPage: { url: string; status: number | null; inSitemap: boolean } | null
+  opportunities: Array<{ id: string; title: string; status: string }>
+  improvements: Array<{ id: string; number: number; title: string; status: string }>
+  citations: number
 }
 
 export interface ConversionsView {
   window: Window | null
   note?: string
   coverage?: Coverage
-  stages?: Array<{ key: string; label: string; events: Array<{ event: string; current: number; previous: number }> }>
+  trackingSince?: string
+  stages?: Array<{ key: string; label: string; events: Array<{ event: string; current: number; previous: number | null }> }>
   countRatios?: Array<{ of: string; to: string; value: number | null }>
   lead?: { state: "instrumented" | "not_instrumented"; current: number | null; previous: number | null }
   measured?: { purchases: number; revenue: number; keyEvents: number }
@@ -113,8 +126,12 @@ export interface OrdersView {
 export interface ReconciliationView {
   window: Window | null
   note?: string
+  /** The comparison starts when GA4 began collecting (or the window start, whichever is later). */
+  comparedFrom?: string
   ga4?: { purchases: number; revenueInr: number; currency: string | null } | null
   ops?: OrdersView
+  /** OPS orders in the window placed before GA4 began collecting: listed apart, never a GA4 gap. */
+  opsBeforeTracking?: OrdersView | null
   difference?: { orders: number; valueInr: number } | null
   notes?: string[]
 }

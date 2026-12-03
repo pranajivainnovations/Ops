@@ -410,6 +410,31 @@ function BeforeAfter({ impact, siteId, id }: { impact: ImpactView; siteId: strin
               })
             )}
             {urls.map((u) => {
+              const ga = (c: (typeof cols)[number]) => c.w.analytics?.pages.find((x) => x.url === u)
+              return (
+                <tr key={`ga4${u}`}>
+                  <td className="px-2 py-1.5 align-top">
+                    <b>GA4 landing sessions</b> {short(u)} — sessions · engaged · key events
+                  </td>
+                  <td className="px-2 py-1.5 align-top text-slate-500">equal window before each →</td>
+                  {cols.map((c) => {
+                    const x = ga(c)
+                    if (!c.w.analytics) return <td key={c.n} className="px-2 py-1.5 align-top text-slate-400">{c.frozen ? "not measured when frozen" : "—"}</td>
+                    return x ? (
+                      <Cell
+                        key={c.n}
+                        label={x.label}
+                        text={`${x.before.sessions}→${x.after.sessions} · ${x.before.engagedSessions}→${x.after.engagedSessions} · ${x.before.keyEvents}→${x.after.keyEvents}${x.after.aiAssistantSessions ? ` (AI Assistant ${x.before.aiAssistantSessions}→${x.after.aiAssistantSessions})` : ""}`}
+                        why={x.why}
+                      />
+                    ) : (
+                      <td key={c.n} className="px-2 py-1.5">—</td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+            {urls.map((u) => {
               const pg = (c: (typeof cols)[number]) => c.w.pages?.find((x) => x.url === u)
               return (
                 <tr key={`crawl${u}`}>
@@ -431,7 +456,7 @@ function BeforeAfter({ impact, siteId, id }: { impact: ImpactView; siteId: strin
       {(first.overlaps?.length ?? 0) > 0 && <p className="text-[11px] text-amber-700">Overlapping on these pages: {first.overlaps!.map((o) => `${ivRef(o.number)} ${o.title}`).join(", ")} — effects cannot be told apart.</p>}
       <p className="text-[10px] text-slate-500">
         {first.note} AI answers: the 1st, 2nd and 4th weekly observation after the change against the frozen baseline. Search: equal final-day windows either side of the go-live day,
-        which is left out. Consumer-app captures since the change: {first.consumerAppCapturesSinceChange ?? 0} (a separate sample, not compared here).
+        which is left out. GA4: sessions that began on the page, same windows; downstream observations, never credited to the change. Consumer-app captures since the change: {first.consumerAppCapturesSinceChange ?? 0} (a separate sample, not compared here).
       </p>
       <div className="flex flex-wrap gap-3">
         {cols.map((c) =>

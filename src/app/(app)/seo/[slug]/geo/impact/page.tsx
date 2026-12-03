@@ -6,7 +6,7 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { ga4Status, loadAcquisition, loadConversions, loadExclusions, loadReconciliation } from "../../../ga4-actions"
 import { ExcludeOrderForm, RestoreOrder } from "../../../ga4-controls"
-import type { Coverage, Sums } from "../../../ga4-types"
+import type { Coverage, LandingLinks, Sums } from "../../../ga4-types"
 import { Chip } from "../intel-ui"
 import { GeoNav } from "../ui"
 
@@ -26,7 +26,8 @@ const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB",
 const span = (a: string, b: string) => `${day(a)} – ${day(b)}`
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
 
-function Change({ now, before }: { now: number; before: number }) {
+function Change({ now, before }: { now: number; before: number | null }) {
+  if (before === null) return <span className="text-slate-400" title="GA4 was not collecting in the earlier period">no earlier data</span>
   if (!before) return <span className="text-slate-400">{now ? "new" : "—"}</span>
   const d = (now - before) / before
   return <span className={d > 0 ? "text-emerald-700" : d < 0 ? "text-rose-700" : "text-slate-500"}>{`${d > 0 ? "+" : ""}${(d * 100).toFixed(0)}%`}</span>
@@ -49,6 +50,26 @@ const COLS: Array<[keyof Sums, string, (v: number | null) => string]> = [
   ["ecommercePurchases", "Purchases", n],
   ["purchaseRevenue", "GA4 revenue", inr],
 ]
+
+function LinkedWork({ links, base }: { links: LandingLinks | null; base: string }) {
+  if (!links) return <span className="text-slate-400">—</span>
+  const parts: React.ReactNode[] = []
+  for (const i of links.improvements)
+    parts.push(
+      <Link key={i.id} href={`${base}/geo/opportunities/improvements/${i.id}`} className="font-semibold underline">
+        IV-{i.number}
+      </Link>
+    )
+  if (links.opportunities.length)
+    parts.push(
+      <Link key="opp" href={`${base}/geo/opportunities`} className="underline">
+        {links.opportunities.length} opportunit{links.opportunities.length === 1 ? "y" : "ies"}
+      </Link>
+    )
+  if (links.citations) parts.push(<span key="cit">cited in {links.citations} AI answer{links.citations === 1 ? "" : "s"}</span>)
+  if (!parts.length) return <span className="text-slate-400">{links.seoPage ? "crawled page; no GEO work yet" : "—"}</span>
+  return <span className="flex flex-wrap gap-x-2">{parts}</span>
+}
 
 export default async function ImpactPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ days?: string }> }) {
   if (!(await monitorReady())) notFound()
@@ -110,10 +131,12 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
           <div>
             <h3 className="text-xs font-bold text-slate-900">How people arrive</h3>
             <p className="text-[11px] text-slate-500">
-              {span(a.window.from, a.window.to)} (complete days only), compared with {span(a.window.prevFrom, a.window.prevTo)}.
+              {span(a.window.from, a.window.to)} (complete days only)
+              {a.site.previous ? `, compared with ${span(a.window.prevFrom, a.window.prevTo)}` : ""}.
+              {a.trackingSince && a.trackingSince > a.window.from && ` GA4 began collecting on ${day(a.trackingSince)}; earlier days were not tracked and are not counted as zero.`}
             </p>
             <CoverageNote c={a.coverage} label="This period" />
-            <CoverageNote c={a.previousCoverage} label="The period before" />
+            {a.site.previous && <CoverageNote c={a.previousCoverage} label="The period before" />}
           </div>
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {COLS.map(([k, label, f]) => (
@@ -122,7 +145,7 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
                 <p className="text-sm font-bold tabular-nums text-slate-900">{f(a.site!.current[k])}</p>
                 {k !== "engagementRate" && (
                   <p className="text-[10px]">
-                    <Change now={a.site!.current[k] as number} before={a.site!.previous[k] as number} /> <span className="text-slate-400">vs before</span>
+                    <Change now={a.site!.current[k] as number} before={a.site!.previous ? (a.site!.previous[k] as number) : null} /> <span className="text-slate-400">vs before</span>
                   </p>
                 )}
               </div>
@@ -157,13 +180,19 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
                       </td>
                     ))}
                     <td className="py-1 text-right">
-                      <Change now={ch.current.sessions} before={ch.previous.sessions} />
+                      <Change now={ch.current.sessions} before={ch.previous ? ch.previous.sessions : null} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {a.provisional && (
+            <p className="rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
+              <b>Provisional, since then ({span(a.provisional.from, a.provisional.to)}):</b> {n(a.provisional.site.sessions)} sessions. GA4 may still revise these days; they
+              are not added to the period above.
+            </p>
+          )}
         </section>
       )}
 
@@ -179,7 +208,13 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
               <b>{n(a.ai.native.sessions)}</b> sessions, {pct(a.ai.native.engagementRate)} engaged, {n(a.ai.native.ecommercePurchases)} purchases measured by GA4.
             </p>
           ) : (
-            <p className="text-xs text-slate-500">No sessions in GA4&rsquo;s AI Assistant channel in this period.</p>
+            <p className="text-xs text-slate-500">No sessions in GA4&rsquo;s AI Assistant channel in this period (final days).</p>
+          )}
+          {a.provisional && a.provisional.ai.sessions > 0 && (
+            <p className="text-[11px] text-violet-800">
+              Provisional, {span(a.provisional.from, a.provisional.to)}: <b>{n(a.provisional.ai.sessions)}</b> AI Assistant sessions (
+              {a.provisional.ai.sources.map((s) => `${s.provider ?? s.source} ${s.sessions}`).join(", ")}). Shown apart until GA4 finalises these days.
+            </p>
           )}
           {a.ai.sources.length > 0 && (
             <ul className="text-[11px] text-slate-600">
@@ -214,6 +249,9 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
       {a?.window && (a.landingPages ?? []).length > 0 && (
         <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-xs font-bold text-slate-900">Where visits start</h3>
+          <p className="text-[11px] text-slate-500">
+            Linked work is what already exists for the page — the crawled page, GEO opportunities, improvements and AI answers that cited it. The visits are not credited to any of them.
+          </p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-xs">
               <thead className="text-left text-[10px] uppercase tracking-wide text-slate-400">
@@ -222,7 +260,8 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
                   <th className="py-1 pr-2 text-right">Sessions</th>
                   <th className="py-1 pr-2 text-right">From AI assistants</th>
                   <th className="py-1 pr-2 text-right">Engaged</th>
-                  <th className="py-1 text-right">Purchases</th>
+                  <th className="py-1 pr-2 text-right">Purchases</th>
+                  <th className="py-1">Linked work</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -235,7 +274,10 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
                     <td className="py-1 pr-2 text-right">{n(p.current.sessions)}</td>
                     <td className="py-1 pr-2 text-right">{n(p.aiSessions)}</td>
                     <td className="py-1 pr-2 text-right">{pct(p.current.engagementRate)}</td>
-                    <td className="py-1 text-right">{n(p.current.ecommercePurchases)}</td>
+                    <td className="py-1 pr-2 text-right">{n(p.current.ecommercePurchases)}</td>
+                    <td className="py-1 text-[11px] text-slate-600">
+                      <LinkedWork links={p.links} base={base} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -296,7 +338,8 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
         {r?.window && r.ops ? (
           <>
             <p className="text-[11px] text-slate-500">
-              {span(r.window.from, r.window.to)}, by day in {r.ops.timeZone}.
+              {span(r.comparedFrom ?? r.window.from, r.window.to)}, by day in {r.ops.timeZone}.
+              {r.comparedFrom && r.comparedFrom > r.window.from && ` The ${days}-day period starts ${day(r.window.from)}, but GA4 only began collecting on ${day(r.comparedFrom)}.`}
             </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-xs tabular-nums">
@@ -329,6 +372,15 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
                       <td className="py-1 text-right">{inr(t.valueInr)}</td>
                     </tr>
                   ))}
+                  {r.opsBeforeTracking && (
+                    <tr className="text-slate-500">
+                      <td className="py-1 pr-2">
+                        OPS orders before GA4 began ({span(r.opsBeforeTracking.from, r.opsBeforeTracking.to)}) — not compared
+                      </td>
+                      <td className="py-1 pr-2 text-right">{n(r.opsBeforeTracking.placed.orders)}</td>
+                      <td className="py-1 text-right">{inr(r.opsBeforeTracking.placed.valueInr)}</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
