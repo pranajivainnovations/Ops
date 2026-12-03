@@ -8,6 +8,7 @@ import { when } from "../../../ui"
 import { Chip } from "../intel-ui"
 import { geoAlerts, geoWeekly, geoWeeklySnapshots } from "../report-actions"
 import { AlertActions, AlertSettingsForm, FreezeWeekly } from "../report-controls"
+import type { ExternalAuthority } from "../authority-types"
 import type { ConnectionState, Rate, SearchConnection, SearchWeek } from "../report-types"
 import { GeoNav, usd } from "../ui"
 
@@ -284,6 +285,8 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
         </section>
       )}
 
+      {r.externalAuthority && <ExternalAuthoritySection a={r.externalAuthority} base={base} section={section} h={h} />}
+
       <section className={section}>
         <h3 className={h}>
           Top proposals —{" "}
@@ -375,5 +378,164 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
         </section>
       )}
     </div>
+  )
+}
+
+const BUCKET: Record<string, string> = {
+  official: "PranaJiva's own",
+  commercial: "Marketplaces and stockists",
+  partner: "Partners",
+  independent: "Independent",
+  paid: "Paid / sponsored",
+  unrelated: "Unrelated",
+  unknown: "Not decided",
+}
+const nn = (v: number | null) => (v === null ? "N/A" : v.toLocaleString("en-IN"))
+const counts = (o: Record<string, number>) =>
+  Object.entries(o)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`)
+    .join(" · ") || "none"
+
+/** Sprint 5E — outside authority, shown as separate counts. There is deliberately no overall score. */
+function ExternalAuthoritySection({ a, base, section, h }: { a: ExternalAuthority; base: string; section: string; h: string }) {
+  const m = a.independentMentions
+  const v = a.sourceVisibility
+  const sub = "text-[11px] font-semibold text-slate-700"
+  const p = "text-xs text-slate-700"
+  return (
+    <section className={section}>
+      <h3 className={h}>
+        Outside authority —{" "}
+        <Link href={`${base}/geo/sources/presence`} className="underline">
+          register
+        </Link>
+        {" · "}
+        <Link href={`${base}/geo/sources/content`} className="underline">
+          content
+        </Link>
+        {" · "}
+        <Link href={`${base}/geo/sources/outside`} className="underline">
+          outside work
+        </Link>
+      </h3>
+      <p className="text-[11px] text-slate-500">Separate counts, not a score. Paid, partner, unrelated and undecided entries are never counted as independent.</p>
+
+      <div className="space-y-1">
+        <p className={sub}>Presence register</p>
+        <ul className="space-y-0.5 text-xs text-slate-700">
+          {Object.entries(a.presence)
+            .filter(([, b]) => b.total > 0)
+            .map(([k, b]) => (
+              <li key={k}>
+                {BUCKET[k] ?? k}: {b.total} — {counts(b.byStatus)}
+                {Object.keys(b.verifiedFreshness).length ? ` · verified: ${counts(b.verifiedFreshness)}` : ""}
+              </li>
+            ))}
+          {!Object.values(a.presence).some((b) => b.total > 0) && <li className="text-slate-500">Nothing registered yet.</li>}
+        </ul>
+      </div>
+
+      <div className="space-y-1">
+        <p className={sub}>Independent mentions</p>
+        <p className={p}>
+          {m.verified} verified across {m.sources} source{m.sources === 1 ? "" : "s"} · links to the site: {m.linking.yes} yes, {m.linking.no} no, {m.linking.unknown} not checked
+          {m.paidVerified ? ` · ${m.paidVerified} paid left out` : ""}
+          {m.undecidedExcluded ? ` · ${m.undecidedExcluded} undecided left out` : ""}
+        </p>
+        {m.recent.length > 0 && (
+          <ul className="space-y-0.5 text-[11px] text-slate-600">
+            {m.recent.map((x) => (
+              <li key={x.id}>
+                <Link href={`${base}/geo/sources/presence/${x.id}`} className="underline">
+                  {x.name}
+                </Link>{" "}
+                — first seen {when(x.firstObservedAt)}
+                {x.publishedOn ? ` · published ${x.publishedOn}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-1">
+        <p className={sub}>Cited in AI answers</p>
+        <p className="text-[11px] text-slate-500">
+          API: {v.denominators.api.citing} of {v.denominators.api.answers} answers cite any source
+          {v.denominators.app.answers ? ` · app (separate): ${v.denominators.app.citing} of ${v.denominators.app.answers}` : ""}
+          {v.runs.length ? ` · ${v.runs.map((r) => r.label).join(", ")}` : ""}
+        </p>
+        {v.entries.length ? (
+          <ul className="space-y-0.5 text-xs text-slate-700">
+            {v.entries.map((e) => (
+              <li key={e.id}>
+                {e.name} ({BUCKET[e.bucket] ?? e.bucket}, {e.host}): {e.apiCitedAnswers} API answer{e.apiCitedAnswers === 1 ? "" : "s"}
+                {e.appCitedAnswers ? `, ${e.appCitedAnswers} app` : ""} · exact page {e.exactPageCitedAnswers}
+                {e.domainOnlyPages ? ` · ${e.domainOnlyPages} domain-only` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-slate-500">No registered entry has been cited yet.</p>
+        )}
+        <p className="text-[11px] text-slate-500">{v.note}</p>
+      </div>
+
+      <div className="space-y-1">
+        <p className={sub}>Topic coverage</p>
+        <p className={p}>
+          {a.topics.withOwnContent} of {a.topics.questions} questions have linked PranaJiva content · {a.topics.withVerifiedIndependentMention} have a verified independent mention
+        </p>
+        {a.topics.nothingLinked.length > 0 && <p className="text-[11px] text-slate-500">Nothing linked yet: {a.topics.nothingLinked.join(", ")}</p>}
+        <p className="text-[11px] text-slate-500">{a.topics.note}</p>
+      </div>
+
+      <div className="space-y-1">
+        <p className={sub}>Listing consistency</p>
+        <p className={p}>
+          {a.consistency.entriesChecked} checked, {a.consistency.entriesNeverChecked} never checked · {counts(a.consistency.fields)}
+        </p>
+      </div>
+
+      <div className="space-y-1">
+        <p className={sub}>Own channels (posts published in the window)</p>
+        <ul className="space-y-0.5 text-xs text-slate-700">
+          {a.channels.map((c) => (
+            <li key={c.platform}>
+              <span className="capitalize">{c.platform}</span>: {nn(c.postsLast7Days)} posts in 7 days, {nn(c.postsLast28Days)} in 28 · views {nn(c.viewsOfPostsLast28Days)} · interactions {nn(c.interactionsOfPostsLast28Days)}
+              {c.statsAsOf ? ` · stats as of ${when(c.statsAsOf)}` : ""}
+              {c.note ? <span className="text-slate-500"> — {c.note}</span> : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="space-y-1">
+        <p className={sub}>Outside work</p>
+        <p className={p}>
+          {counts(a.interventions.byStatus)} · published: {a.interventions.published.verified} verified, {a.interventions.published.awaitingVerification} awaiting verification
+        </p>
+        {a.interventions.followUpsDue.length > 0 && (
+          <ul className="space-y-0.5 text-xs text-amber-800">
+            {a.interventions.followUpsDue.map((f) => (
+              <li key={`${f.interventionId}${f.dueOn}`}>
+                <Link href={`${base}/geo/opportunities/improvements/${f.interventionId}`} className="underline">
+                  IV-{f.number}
+                </Link>{" "}
+                {f.title} — follow up {f.overdue ? "overdue since" : "on"} {f.dueOn}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {a.notes.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-500">
+          {a.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

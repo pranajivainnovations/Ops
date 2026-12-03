@@ -156,6 +156,8 @@ export interface Brief {
   checklist: string[]
   metrics: string[]
   decisionNeeded: string | null
+  /** 5D — outside work: the channel, who it is useful to, and the signal that would show it happened. */
+  external?: { channel: string; audience: string; signal: string; hosts: string[] }
 }
 
 export interface Proposal {
@@ -189,6 +191,7 @@ export interface RefsView {
     cms: Array<{ key: string; type: string; slug: string | null; title: string; url: string | null; live: { rev?: string; updatedAt?: string; changedSinceLink?: boolean; unpublished?: boolean; unavailable?: boolean } }>
     catalogue: Array<{ key: string; handle: string; title: string; live: { status?: string; title?: string; missing?: boolean } }>
     board: Array<{ key: string; title: string; live: { done?: boolean; assignee?: string | null; dueOn?: string | null; missing?: boolean } }>
+    presence?: Array<{ key: string; title: string; channel?: string; statusAtLink?: string; live: { title?: string; status?: string; lastVerifiedAt?: string | null; missing?: boolean } }>
   }
   suggestions: Array<{ kind: "cms" | "catalogue"; label: string; input: Record<string, string> }>
 }

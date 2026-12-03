@@ -204,7 +204,7 @@ export default async function ImprovementsPage({
                 <Chip tone={g.priority === 0 ? "rose" : g.priority === 1 ? "amber" : "slate"}>P{g.priority}</Chip>
                 <Chip tone="violet">{ACTION_LABEL[g.actionType]}</Chip>
                 {g.noConfidentPage && <Chip tone="amber">No confident page — review existing pages first</Chip>}
-                {g.sprint5 && <Chip tone="slate">Sprint 5 — tracked only</Chip>}
+                {g.sprint5 && <Chip tone="slate">Sprint 5 — confirm in Outside work</Chip>}
                 {g.reuse && <Chip tone="sky">Same page and kind as {ivRef(g.reuse.number)}</Chip>}
                 <span className="text-xs font-semibold text-slate-900">{g.title}</span>
               </div>
@@ -224,7 +224,13 @@ export default async function ImprovementsPage({
                   ))}
                 </ul>
               </details>
-              <ProposalActions siteId={site.id} base={base} ids={g.opportunities.map((o) => o.id)} reuse={g.reuse} type={g.actionType} priority={g.priority} title={g.title} />
+              {g.sprint5 ? (
+                <Link href={`${base}/geo/sources/outside`} className="text-[11px] font-semibold underline">
+                  Split into outside work, by channel and action →
+                </Link>
+              ) : (
+                <ProposalActions siteId={site.id} base={base} ids={g.opportunities.map((o) => o.id)} reuse={g.reuse} type={g.actionType} priority={g.priority} title={g.title} />
+              )}
             </li>
           ))}
         </ul>

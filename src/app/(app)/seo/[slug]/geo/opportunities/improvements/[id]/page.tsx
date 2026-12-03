@@ -8,7 +8,11 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 import { when } from "../../../../../ui"
 import { geoOpportunities } from "../../../intel-actions"
 import { AnswerLink, Chip, SafeLink } from "../../../intel-ui"
+import { geoExternalSteps } from "../../../authority-actions"
+import { ExternalStepForm } from "../../../authority-controls"
+import type { ExternalStepsData } from "../../../authority-types"
 import { geoChecks, geoImpact, geoIntervention, geoOpenBoardTasks, geoRefs } from "../../../intervention-actions"
+import { geoPresences } from "../../../presence-actions"
 import { BaselineButton, DetailsForm, FreezeWindow, LinksPanel, ScopeForm, StatusActions, type Candidate } from "../../../intervention-controls"
 import { ACTION_LABEL, STATUS_LABEL, ivRef } from "../../../intervention-labels"
 import type { Checks, CheckState, ImpactView, ImpactWindow, Intervention, InterventionEvent, Label, LinkedOpportunity, Rate, SearchSource, Snapshot } from "../../../intervention-types"
@@ -39,6 +43,41 @@ const EVENT: Record<string, string> = {
   rollback: "Rolled back",
   reopened: "Reopened",
   note: "Note",
+  refs: "Links changed",
+  evaluation: "Comparison frozen",
+  external: "Outside step",
+}
+
+const OUTSIDE = new Set(["external_authority", "marketplace", "social"])
+const STEP_LABEL: Record<string, string> = { contacted: "Contacted", replied: "Replied", agreed: "Agreed", declined: "Declined", published: "Published", follow_up: "Follow-up due", note: "Note" }
+
+function Steps({ data }: { data: ExternalStepsData }) {
+  if (!data.steps.length) return <p className="text-[11px] text-slate-500">No steps recorded yet.</p>
+  return (
+    <ol className="space-y-1.5 text-[11px] text-slate-700">
+      {data.steps.map((s) => (
+        <li key={s.id} className="border-l-2 border-slate-200 pl-3">
+          <b>{STEP_LABEL[s.step] ?? s.step}</b> · {when(s.at)}
+          {s.organisation ? ` · ${s.organisation}` : ""}
+          {s.dueOn ? ` · due ${day(s.dueOn)}` : ""}
+          {s.presence && (
+            <span>
+              {" "}
+              · {s.presence.name ?? "register entry"}{" "}
+              <Chip tone={s.presence.status === "verified" ? "emerald" : "amber"}>{s.presence.status === "verified" ? "verified in the register" : `not verified yet (${s.presence.status ?? "missing"})`}</Chip>
+            </span>
+          )}
+          {s.evidenceUrl && (
+            <span>
+              {" "}
+              · <SafeLink href={s.evidenceUrl}>evidence</SafeLink>
+            </span>
+          )}
+          <div className="whitespace-pre-wrap text-slate-600">{s.note}</div>
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 function Opps({ list, base }: { list: LinkedOpportunity[]; base: string }) {
@@ -466,6 +505,11 @@ function BriefPanel({ iv }: { iv: Intervention }) {
           <b>What a reader gains:</b> {b.benefit}
         </p>
       )}
+      {b.external && (
+        <p>
+          <b>Outside work:</b> channel {b.external.channel || "—"} · useful to: {b.external.audience || "—"} · signal: {b.external.signal || "—"}
+        </p>
+      )}
       {b.evidence && (
         <p className="text-slate-500">
           Evidence: {b.evidence.opportunities} opportunit{b.evidence.opportunities === 1 ? "y" : "ies"}, {b.evidence.answers} answers ({Object.entries(b.evidence.byCohort).map(([k, v]) => `${k === "app" ? "consumer app" : "API"} ${v}`).join(", ")})
@@ -502,12 +546,16 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
     .filter((o) => o.current && o.status !== "rejected")
     .map((o) => ({ id: o.id, title: o.title, promptKeys: o.promptKeys, targetUrl: o.targetUrl, cohort: (o.evidence.cohort ?? (o.ruleKey.startsWith("app:") ? "app" : "api")) as "api" | "app", status: o.status }))
   const live = Boolean(iv.implementedAt)
-  const [refs, checksRes, impactRes, openTasks] = await Promise.all([
+  const outside = OUTSIDE.has(iv.actionType)
+  const [refs, checksRes, impactRes, openTasks, stepsRes, presRes] = await Promise.all([
     geoRefs(site.id, iv.id),
     live ? geoChecks(site.id, iv.id) : Promise.resolve({ data: undefined }),
     live ? geoImpact(site.id, iv.id) : Promise.resolve({ data: undefined }),
     geoOpenBoardTasks(),
+    outside ? geoExternalSteps(site.id, iv.id) : Promise.resolve({ data: undefined, error: undefined }),
+    outside ? geoPresences(site.id) : Promise.resolve({ data: undefined }),
   ])
+  const presences = (presRes.data?.entries ?? []).filter((e) => e.status !== "retired").map((e) => ({ id: e.id, name: e.displayName, status: e.status }))
   const checks = checksRes.data ?? null
   const impact = impactRes.data ?? null
   const baselines = snapshots.filter((s) => s.milestone === "baseline")
@@ -573,8 +621,29 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
       <details className={section} open={iv.status === "approved" || iv.status === "in_progress"}>
         <summary className={`${h} cursor-pointer`}>Brief and links — where the work happens</summary>
         <BriefPanel iv={iv} />
-        {refs.data ? <LinksPanel siteId={site.id} id={iv.id} refs={refs.data} people={team} openTasks={openTasks} /> : <p className="text-xs text-rose-700">{refs.error}</p>}
+        {refs.data ? <LinksPanel siteId={site.id} id={iv.id} refs={refs.data} people={team} openTasks={openTasks} presences={outside ? presences : []} /> : <p className="text-xs text-rose-700">{refs.error}</p>}
       </details>
+
+      {outside && (
+        <details className={section} open={iv.status === "approved" || iv.status === "in_progress" || iv.status === "implemented"}>
+          <summary className={`${h} cursor-pointer`}>
+            Outside steps ({stepsRes.data?.steps.length ?? 0}){stepsRes.data?.followUp?.overdue ? " — follow-up overdue" : ""}
+          </summary>
+          {stepsRes.data ? <Steps data={stepsRes.data} /> : <p className="text-xs text-rose-700">{stepsRes.error}</p>}
+          {["approved", "in_progress", "implemented", "verified"].includes(iv.status) ? (
+            <ExternalStepForm siteId={site.id} id={iv.id} presences={presences} />
+          ) : (
+            <p className="text-[11px] text-slate-500">Steps can be recorded once the improvement is approved.</p>
+          )}
+          <p className="text-[10px] text-slate-500">
+            Verified needs the published page in the{" "}
+            <Link href={`${base}/geo/sources/presence`} className="underline">
+              register
+            </Link>
+            , verified there. Nothing is sent from OPS.
+          </p>
+        </details>
+      )}
 
       {checks && (
         <details className={section} open={iv.status === "implemented"}>

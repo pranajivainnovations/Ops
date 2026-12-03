@@ -539,12 +539,14 @@ export function LinksPanel({
   refs,
   people,
   openTasks,
+  presences = [],
 }: {
   siteId: string
   id: string
   refs: RefsView
   people: Array<{ id: string; name: string }>
   openTasks: Array<{ id: string; body: string; assignee: string | null; dueOn: string | null }>
+  presences?: Array<{ id: string; name: string; status: string }>
 }) {
   const { pending, result, run } = useAction()
   const [topic, setTopic] = useState("")
@@ -557,6 +559,7 @@ export function LinksPanel({
   const [wKind, setWKind] = useState("commit")
   const [wValue, setWValue] = useState("")
   const [wUrl, setWUrl] = useState("")
+  const [pres, setPres] = useState("")
   const link = (input: Record<string, unknown>, reset?: () => void) => run(() => geoSetRef(siteId, id, input), (r) => r && !r.error && reset?.())
   const unlink = (kind: string, key: string) => run(() => geoSetRef(siteId, id, { kind, remove: true, key }))
   const X = ({ kind, k }: { kind: string; k: string }) => (
@@ -656,6 +659,31 @@ export function LinksPanel({
           </div>
         </div>
       </div>
+      {(presences.length > 0 || (r.presence ?? []).length > 0) && (
+        <div className="space-y-1">
+          <p className={label}>External presence (register entry this work is about)</p>
+          {(r.presence ?? []).map((x) => (
+            <p key={x.key}>
+              {x.live.title ?? x.title}{" "}
+              <span className="text-slate-500">{x.live.missing ? "· removed from the register" : `· ${x.live.status}${x.live.lastVerifiedAt ? ` · verified ${x.live.lastVerifiedAt.slice(0, 10)}` : ""}`}</span>
+              <X kind="presence" k={x.key} />
+            </p>
+          ))}
+          <div className="flex gap-2">
+            <select className={`${small} flex-1`} value={pres} onChange={(e) => setPres(e.target.value)}>
+              <option value="">Link a register entry…</option>
+              {presences.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.status})
+                </option>
+              ))}
+            </select>
+            <button type="button" className={ghost} disabled={pending || !pres} onClick={() => link({ kind: "presence", id: pres }, () => setPres(""))}>
+              Link
+            </button>
+          </div>
+        </div>
+      )}
       <div className="space-y-2 rounded-lg border border-slate-200 p-3">
         <p className={label}>Team Board</p>
         {r.board.map((x) => (
