@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { geoReady, loadOpsPeople } from "@/lib/geo"
@@ -6,6 +7,9 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 import { when } from "../../../ui"
 import { geoOpportunities } from "../intel-actions"
 import { GenerateButton, OppDecide } from "../intel-controls"
+import { geoInterventions } from "../intervention-actions"
+import { STATUS_LABEL as IV_STATUS, ivRef } from "../intervention-labels"
+import type { InterventionsView } from "../intervention-types"
 import { SOURCE_LABEL } from "../intel-labels"
 import type { Opportunity } from "../intel-types"
 import { AnswerLink, Chip, SafeLink } from "../intel-ui"
@@ -59,7 +63,7 @@ const day = (key: string) => new Date(`${key}T00:00:00Z`).toLocaleDateString("en
 
 const engineOf = (a: { provider: string; mode: string }) => (/(API|app)$/.test(a.provider) ? a.provider : a.mode === "app" ? `${a.provider} app` : `${a.provider} API`)
 
-function Card({ o, siteId, base, people }: { o: Opportunity; siteId: string; base: string; people: Record<string, string> }) {
+function Card({ o, siteId, base, people, ivs }: { o: Opportunity; siteId: string; base: string; people: Record<string, string>; ivs: InterventionsView["byOpportunity"][string] }) {
   const [label, tone] = STATUS[o.status]
   const ev = o.evidence
   return (
@@ -202,6 +206,26 @@ function Card({ o, siteId, base, people }: { o: Opportunity; siteId: string; bas
         </p>
       )}
       <OppDecide siteId={siteId} id={o.id} status={o.status} />
+      <p className="text-[11px] text-slate-600">
+        {ivs?.length ? (
+          <>
+            Improvement{ivs.length === 1 ? "" : "s"}:{" "}
+            {ivs.map((i, n) => (
+              <span key={i.id}>
+                {n ? ", " : ""}
+                <Link href={`${base}/geo/opportunities/improvements/${i.id}`} className="font-semibold underline">
+                  {ivRef(i.number)}
+                </Link>{" "}
+                ({IV_STATUS[i.status][0].toLowerCase()})
+              </span>
+            ))}{" "}
+            ·{" "}
+          </>
+        ) : null}
+        <Link href={`${base}/geo/opportunities/improvements/new?opp=${o.id}`} className="underline">
+          Plan an improvement
+        </Link>
+      </p>
     </li>
   )
 }
@@ -214,6 +238,9 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
   if (!site) notFound()
   const base = `/seo/${site.slug}`
   const res = await geoOpportunities(site.id)
+  const iv = await geoInterventions(site.id)
+  const byOpp = iv.data?.byOpportunity ?? {}
+  const openIvs = (iv.data?.interventions ?? []).filter((i) => i.status !== "closed").length
   const all = res.opportunities ?? []
   const shown = all.filter((o) => (status ? o.status === status : o.status === "proposed" || o.status === "approved"))
   const people = await loadOpsPeople(all.map((o) => o.decidedBy))
@@ -229,6 +256,12 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
   return (
     <div className="space-y-6 p-6">
       <GeoNav base={base} active="opportunities" />
+      <nav className="flex flex-wrap gap-2 text-xs" aria-label="Opportunities and improvements">
+        <span className="rounded-full border border-slate-900 bg-slate-900 px-3 py-1 font-semibold text-white">Opportunities</span>
+        <Link href={`${base}/geo/opportunities/improvements`} className="rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-600">
+          Improvements ({openIvs})
+        </Link>
+      </nav>
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
         <div>
@@ -268,7 +301,7 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
               </h4>
               <ul className="divide-y divide-slate-100">
                 {list.map((o) => (
-                  <Card key={o.id} o={o} siteId={site.id} base={base} people={people} />
+                  <Card key={o.id} o={o} siteId={site.id} base={base} people={people} ivs={byOpp[o.id]} />
                 ))}
               </ul>
             </div>
@@ -283,7 +316,7 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
               {shown
                 .filter((o) => !o.current)
                 .map((o) => (
-                  <Card key={o.id} o={o} siteId={site.id} base={base} people={people} />
+                  <Card key={o.id} o={o} siteId={site.id} base={base} people={people} ivs={byOpp[o.id]} />
                 ))}
             </ul>
           </details>
