@@ -106,6 +106,8 @@ export interface WeeklyReport {
   improvements?: import("./intervention-types").ImprovementsDigest
   /** Sprint 5E; absent on reports frozen before it. No overall score on purpose. */
   externalAuthority?: import("./authority-types").ExternalAuthority
+  /** Readiness (weekly-v3); absent on reports frozen before it. */
+  readiness?: import("./readiness-types").ReadinessDigest
   blockers: string[]
 }
 

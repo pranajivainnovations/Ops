@@ -285,6 +285,39 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
         </section>
       )}
 
+      {r.readiness && (
+        <section className={section}>
+          <h3 className={h}>
+            Readiness —{" "}
+            <Link href={`${base}/geo/readiness`} className="underline">
+              {r.readiness.summary.completed} of {r.readiness.total} complete
+            </Link>
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            {r.readiness.summary.blocked} blocked · {r.readiness.summary.pending} pending · {r.readiness.summary.in_progress ?? 0} in progress · {r.readiness.summary.scheduled} scheduled · {r.readiness.summary.deferred} deferred
+          </p>
+          {r.readiness.newUnresolved.length === 0 && r.readiness.overdue.length === 0 ? (
+            <p className="text-xs text-slate-500">No new unresolved dependency this week.</p>
+          ) : (
+            <ul className="space-y-0.5 text-xs text-slate-700">
+              {r.readiness.newUnresolved.map((i) => (
+                <li key={`n${i.id}`}>
+                  <span className={i.status === "blocked" ? "font-semibold text-rose-700" : "font-semibold text-amber-800"}>{i.status === "blocked" ? "Blocked" : "New"}</span> P{i.priority} {i.area}: {i.title}
+                  {i.detail ? ` — ${i.detail}` : ""}
+                  {i.owner ? ` · ${i.owner}` : ""}
+                </li>
+              ))}
+              {r.readiness.overdue.map((i) => (
+                <li key={`o${i.id}`} className="text-rose-700">
+                  Overdue since {i.dueOn}: {i.area} — {i.title}
+                  {i.owner ? ` · ${i.owner}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {r.externalAuthority && <ExternalAuthoritySection a={r.externalAuthority} base={base} section={section} h={h} />}
 
       <section className={section}>
