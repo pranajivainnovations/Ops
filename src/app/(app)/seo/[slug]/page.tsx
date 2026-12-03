@@ -18,12 +18,12 @@ import { loadPageSearch, loadSearchPerformance, pageKey, type DailyPoint, type R
 import { loadCrawlers, type Verification } from "@/lib/seo/crawlers"
 
 import { ConnectorKeys, EnabledToggle, IndexNowRetry, IndexNowScan, IndexNowSubmit, MuteControl, RefreshWhileRunning, RunNow, SearchImportControls, SiteSettingsForm } from "../controls"
-import { connectorKeys } from "../monitor-actions"
+import { connectorKeys, loadFreshness } from "../monitor-actions"
 import { CATEGORY_LABEL, SEVERITY, Score, Sparkline, when } from "../ui"
 
 export const dynamic = "force-dynamic"
 
-type View = "problems" | "pages" | "search" | "crawlers" | "indexnow" | "settings" | "history"
+type View = "problems" | "pages" | "search" | "crawlers" | "freshness" | "indexnow" | "settings" | "history"
 
 function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${tone}`}>{children}</span>
@@ -97,7 +97,7 @@ export default async function SiteReport({
   const sp = await searchParams
   const site = await loadSite(slug)
   if (!site) notFound()
-  const view: View = (["problems", "pages", "search", "crawlers", "indexnow", "settings", "history"] as const).includes(sp.view as View) ? (sp.view as View) : "problems"
+  const view: View = (["problems", "pages", "search", "crawlers", "freshness", "indexnow", "settings", "history"] as const).includes(sp.view as View) ? (sp.view as View) : "problems"
 
   const run = site.lastDone
   const running = site.latest?.status === "running"
@@ -115,6 +115,7 @@ export default async function SiteReport({
     ["pages", "Pages"],
     ["search", "Search performance"],
     ["crawlers", "AI crawlers"],
+    ["freshness", "Freshness"],
     ["indexnow", "IndexNow"],
     ["settings", "Settings"],
     ["history", "History"],
@@ -181,6 +182,7 @@ export default async function SiteReport({
       {view === "pages" && <Pages site={site} />}
       {view === "search" && <SearchPerformance site={site} />}
       {view === "crawlers" && <Crawlers site={site} />}
+      {view === "freshness" && <Freshness site={site} />}
       {view === "indexnow" && <IndexNow site={site} />}
       {view === "settings" && (
         <section className="max-w-4xl space-y-5 rounded-xl border border-slate-200 bg-white p-5">
@@ -912,6 +914,107 @@ async function Crawlers({ site }: { site: SiteRow }) {
           <p className="text-xs text-slate-500">N/A — none yet.</p>
         )}
       </section>
+    </div>
+  )
+}
+
+/* ── Content freshness (Sprint 3E) ──────────────────────────────────────────────────────────── */
+
+const FLAG_LABEL: Record<string, [string, string]> = {
+  stale: ["past review age", "text-amber-700"],
+  unknown_date: ["no known date", "text-slate-500"],
+  date_without_change: ["date moved, text unchanged", "text-amber-700"],
+  change_without_date: ["text changed, date not updated", "text-amber-700"],
+  recrawl_pending: ["changed since Google's last crawl", "text-sky-700"],
+  ai_not_since_change: ["no AI-crawler visit since the change", "text-sky-700"],
+}
+const DATE_SOURCE: Record<string, string> = { declared: "page's own date", sitemap: "sitemap", observed: "observed change" }
+
+async function Freshness({ site }: { site: SiteRow }) {
+  const r = await loadFreshness(site.id)
+  if (r.error) return <p className="text-xs text-rose-700">{r.error}</p>
+  const v = r.data!
+  const base = site.baseUrl.replace(/\/$/, "")
+  const flagged = v.pages.filter((p) => p.flags.length)
+  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—")
+  return (
+    <div className="space-y-5">
+      <p className="text-[11px] text-slate-500">
+        How current each public page is, from what is already collected: the page&rsquo;s own date (structured data), the sitemap, and when the daily check saw its text actually change
+        {v.fingerprintingSince ? ` (tracked since ${day(v.fingerprintingSince)} — earlier edits are not known)` : " (tracking starts with the next daily check)"}. Prompts for a review,
+        not ranking promises — nothing is changed and no date is refreshed.
+      </p>
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-700">
+        <h3 className="text-xs font-bold text-slate-900">Summary</h3>
+        <p>
+          {v.summary.assessed} of {v.summary.pages} sitemap pages assessed: <b>{v.summary.stale}</b> past review age · <b>{v.summary.unknownDate}</b> with no known date ·{" "}
+          <b>{v.summary.dateWithoutChange}</b> dated without a text change · <b>{v.summary.changeWithoutDate}</b> changed without a new date ·{" "}
+          <b>{v.summary.recrawlPending}</b>
+          {" changed since Google’s last crawl · "}
+          <b>{v.summary.aiNotSinceChange}</b> not visited by AI crawlers since changing.
+        </p>
+        <p className="text-[11px] text-slate-500">
+          Review ages: {Object.entries(v.thresholds).map(([k, d]) => `${k} ${d} days`).join(" · ")}. Policy, contact and tool pages are not assessed.
+        </p>
+      </section>
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-xs font-bold text-slate-900">Pages to look at ({flagged.length})</h3>
+        {flagged.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-xs">
+              <thead className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th className="py-1 pr-3">Page</th>
+                  <th className="py-1 pr-3">Kind</th>
+                  <th className="py-1 pr-3">Date (source)</th>
+                  <th className="py-1 pr-3 text-right">Age</th>
+                  <th className="py-1 pr-3">Google crawl</th>
+                  <th className="py-1 pr-3">AI crawler visit</th>
+                  <th className="py-1">Why</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 align-top">
+                {flagged.map((p) => (
+                  <tr key={p.url}>
+                    <td className="max-w-[260px] break-all py-1.5 pr-3 font-mono text-[11px]">
+                      <a href={p.url} target="_blank" rel="noreferrer" className="hover:underline">
+                        {p.url.replace(base, "") || "/"}
+                      </a>
+                    </td>
+                    <td className="py-1.5 pr-3 text-slate-600">{p.pageType}</td>
+                    <td className="py-1.5 pr-3">{p.date ? `${day(p.date)} (${DATE_SOURCE[p.dateSource ?? ""] ?? p.dateSource})` : "unknown"}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{p.ageDays == null ? "N/A" : `${p.ageDays} d`}</td>
+                    <td className="py-1.5 pr-3">{p.googleCrawl ? day(p.googleCrawl) : "N/A"}</td>
+                    <td className="py-1.5 pr-3">{p.aiVisit ? day(p.aiVisit) : "N/A"}</td>
+                    <td className="py-1.5 text-[11px]">
+                      {p.flags.map((f) => (
+                        <span key={f} className={`mr-2 inline-block ${FLAG_LABEL[f]?.[1] ?? ""}`}>
+                          {FLAG_LABEL[f]?.[0] ?? f}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-emerald-700">Nothing flagged.</p>
+        )}
+      </section>
+      {v.facts.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-xs font-bold text-slate-900">Approved facts to re-check ({v.facts.length})</h3>
+          <p className="text-[11px] text-slate-500">Facts needing evidence, or not confirmed for over 180 days. Review them in GEO → Fact review.</p>
+          <ul className="text-xs text-slate-700">
+            {v.facts.map((f) => (
+              <li key={f.key}>
+                {f.label} <span className="text-[11px] text-slate-400">· {f.status === "needs_evidence" ? "needs evidence" : `as of ${f.asOf ?? "unknown"}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

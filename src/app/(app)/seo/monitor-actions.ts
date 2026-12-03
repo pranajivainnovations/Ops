@@ -148,3 +148,39 @@ export async function importSearchNow(siteId: string, source: "google" | "bing")
     `Imported ${d.from} to ${d.to}: ${d.rows} rows (${d.added} new, ${d.changed} revised)${source === "google" ? `, ${d.inspections} pages inspected` : ""}${d.status === "partial" ? " — URL inspection stopped early; see the history below." : "."}`
   )
 }
+
+/* ── Content freshness (Sprint 3E) ──────────────────────────────────────────────────────────── */
+
+export interface FreshPage {
+  url: string
+  title: string | null
+  pageType: string
+  assessed: boolean
+  thresholdDays: number | null
+  date: string | null
+  dateSource: "declared" | "sitemap" | "observed" | null
+  ageDays: number | null
+  declaredModified: string | null
+  sitemapLastmod: string | null
+  contentSince: string | null
+  trackedSince: string | null
+  contentChanges: number
+  googleCrawl: string | null
+  aiVisit: string | null
+  flags: string[]
+}
+
+export interface FreshnessView {
+  version: string
+  asOf: string
+  thresholds: Record<string, number>
+  fingerprintingSince: string | null
+  summary: Record<string, number>
+  pages: FreshPage[]
+  facts: Array<{ key: string; label: string; status: string; asOf: string | null }>
+}
+
+export async function loadFreshness(siteId: string): Promise<{ data?: FreshnessView; error?: string }> {
+  const { data, error } = await seo<FreshnessView>({ action: "freshness", siteId })
+  return error ? { error } : { data: data! }
+}

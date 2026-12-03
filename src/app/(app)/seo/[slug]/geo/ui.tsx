@@ -13,7 +13,7 @@ export function GeoNav({
   active,
 }: {
   base: string
-  active: "overview" | "trends" | "schedule" | "accuracy" | "compare" | "competitors" | "sources" | "facts" | "opportunities" | "questions" | "settings" | "run" | "answer"
+  active: "overview" | "trends" | "schedule" | "accuracy" | "compare" | "competitors" | "sources" | "facts" | "opportunities" | "topics" | "report" | "questions" | "settings" | "run" | "answer"
 }) {
   const tabs: Array<[typeof active, string, string]> = [
     ["overview", "Overview & runs", `${base}/geo`],
@@ -24,6 +24,8 @@ export function GeoNav({
     ["sources", "Sources", `${base}/geo/sources`],
     ["facts", "Fact review", `${base}/geo/facts`],
     ["opportunities", "Opportunities", `${base}/geo/opportunities`],
+    ["topics", "Topics", `${base}/geo/topics`],
+    ["report", "Weekly report", `${base}/geo/report`],
     ["questions", "Questions", `${base}/geo/questions`],
     ["settings", "Settings", `${base}/geo/settings`],
   ]
