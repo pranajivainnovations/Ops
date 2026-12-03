@@ -21,9 +21,23 @@ export const KIND_GROUPS: Array<{ key: string; label: string; hint: string }> = 
 export const SOURCE_LABEL: Record<string, string> = {
   owned: "Owned",
   editorial: "Editorial / publisher",
+  institution: "Expert / educational institution",
+  directory: "Directory / business listing",
+  partner: "Partner / event",
   marketplace: "Marketplace",
-  competitor: "Competitor",
-  institution: "Institution",
   community: "Community / social",
+  competitor: "Competitor",
+  name_clash: "Same name, other organisation",
+  navigation: "Search / maps / navigation",
   unknown: "Unknown",
+}
+
+/** Who a website or entry belongs to — kept apart from what kind of website it is. */
+export const AFFILIATION_LABEL: Record<string, string> = {
+  owned: "PranaJiva's own",
+  partner: "Partner",
+  commercial: "Commercial (seller, marketplace, brand)",
+  independent: "Independent",
+  unrelated: "Unrelated (same name)",
+  unknown: "Not decided",
 }

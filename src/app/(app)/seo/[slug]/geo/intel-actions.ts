@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { getCurrentSession } from "@/lib/auth"
 import { callBackend } from "@/lib/backend"
 
-import type { AiExtraction, AiPreview, AiSettings, AnalyseResult, ClaimsData, CompetitorsData, FactRow, FactsData, Opportunity, ScopeRun, SourcesData } from "./intel-types"
+import type { AiExtraction, AiPreview, AiSettings, AnalyseResult, ClaimsData, CompetitorsData, FactRow, FactsData, Opportunity, ScopeRun, SourceDetailData, SourceReviewData, SourcesData } from "./intel-types"
 
 /**
  * Stage 3 — intelligence on stored answers, through the backend (/ops/geo). Reads and human
@@ -48,6 +48,16 @@ export async function geoCompetitors(siteId: string, runId?: string): Promise<{ 
 
 export async function geoSources(siteId: string, runId?: string): Promise<{ data?: SourcesData; error?: string }> {
   const { data, error } = await geo<SourcesData>({ action: "sources", siteId, runId })
+  return error ? { error } : { data: data! }
+}
+
+export async function geoSourceReview(siteId: string): Promise<{ data?: SourceReviewData; error?: string }> {
+  const { data, error } = await geo<SourceReviewData>({ action: "source_review", siteId })
+  return error ? { error } : { data: data! }
+}
+
+export async function geoSourceDetail(siteId: string, host: string): Promise<{ data?: SourceDetailData; error?: string }> {
+  const { data, error } = await geo<SourceDetailData>({ action: "source_detail", siteId, host })
   return error ? { error } : { data: data! }
 }
 
@@ -108,8 +118,8 @@ export async function geoDiscovered(siteId: string, name: string, decision: "can
   return write({ action: "discovered", siteId, name, decision, note, category }, decision === "candidate" ? `${name} added to verify.` : `${name} will not be suggested again.`)
 }
 
-export async function geoSourceLabel(siteId: string, host: string, label: string, note?: string): Promise<Result> {
-  return write({ action: "source_label", siteId, host, label, note }, "Label saved.")
+export async function geoSourceLabel(siteId: string, host: string, label: string, note?: string, affiliation?: string): Promise<Result> {
+  return write({ action: "source_label", siteId, host, label, note, affiliation }, "Label saved.")
 }
 
 export async function geoSaveFact(siteId: string, input: Omit<Partial<FactRow>, "keywords"> & { keywords?: string | string[] }): Promise<Result> {

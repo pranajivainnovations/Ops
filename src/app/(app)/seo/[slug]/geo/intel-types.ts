@@ -89,21 +89,41 @@ export interface AnalyseResult {
   results: Array<ScopeRun & { analysisId: string; created: boolean; counts: Record<string, number> }>
 }
 
-export interface SourceHost {
-  host: string
-  label: string
-  labelSet: boolean
-  labelNote: string | null
-  competitor: string | null
+interface Counts {
   citedAnswers: number
   citationOccurrences: number
   retrievedOnlyAnswers: number
   textLinkAnswers: number
+}
+
+/** One website. The top-level counts are the API benchmark; the consumer apps are a separate cohort (`app`). */
+export interface SourceHost extends Counts {
+  host: string
+  label: string
+  labelSet: boolean
+  labelNote: string | null
+  affiliation: string
+  affiliationSet: boolean
+  competitor: string | null
+  sameNameAs: string | null
+  app: Counts
+  navigationAnswers: number
+  byEngine: Array<Counts & { engine: string; mode: "api" | "app" }>
   engines: string[]
   prompts: string[]
   categories: string[]
-  pages: Array<{ key: string; href: string | null; title: string | null; citedAnswers: number; occurrences: number; retrievedOnlyAnswers: number }>
-  answers: Array<{ requestId: string; engine: string; promptKey: string; cited: boolean }>
+  firstCited: string | null
+  lastCited: string | null
+  pages: Array<{ key: string; href: string | null; title: string | null; domainOnly: boolean; citedAnswers: number; occurrences: number; retrievedOnlyAnswers: number; appCitedAnswers: number }>
+  answers: Array<{ requestId: string; engine: string; mode: "api" | "app"; promptKey: string; cited: boolean; navigation: boolean }>
+}
+
+export interface SourceCohort {
+  runs: string[]
+  answers: number
+  citingAnswers: number
+  labels: Array<{ label: string; answers: number }>
+  affiliations: Array<{ affiliation: string; answers: number }>
 }
 
 export interface SourcesData {
@@ -111,7 +131,52 @@ export interface SourcesData {
   answers: number
   citingAnswers: number
   labels: Array<{ label: string; answers: number }>
+  cohorts: { api: SourceCohort; app: SourceCohort }
+  navigation: { answers: number; hosts: Array<{ host: string; answers: number }> }
+  identity: {
+    hosts: Array<{ host: string; sameNameAs: string | null; citedAnswers: number; appCitedAnswers: number; retrievedOnlyAnswers: number; prompts: string[]; firstCited: string | null; lastCited: string | null }>
+    mentions: Array<{ name: string; answers: number; api: number; app: number }>
+  }
   hosts: SourceHost[]
+}
+
+export interface ReviewRow {
+  host: string
+  label: string
+  labelSet: boolean
+  affiliation: string
+  affiliationSet: boolean
+  group: string
+  competitor: string | null
+  apiAnswers: number
+  appAnswers: number
+  questions: string[]
+  categories: string[]
+  engines: string[]
+  putForward: string[]
+  firstCited: string | null
+  lastCited: string | null
+  score: number
+  parts: { frequency: number; relevance: number; value: number; route: number }
+  why: string
+  answers: Array<{ requestId: string; engine: string; mode: "api" | "app"; promptKey: string }>
+}
+
+export interface SourceReviewData {
+  version: string
+  eligible: { api: number; app: number }
+  runs: Array<{ label: string; mode: string; window: string; answers: number }>
+  top: ReviewRow[]
+  groups: Array<{ group: string; rows: ReviewRow[] }>
+}
+
+export interface SourceDetailData {
+  host: string
+  source: SourceHost | null
+  history: { first: string; last: string; windows: string[] } | null
+  labelHistory: Array<{ action: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; note: string | null; by: string; at: string }>
+  presences: Array<{ id: string; channel: string; kind: string; displayName: string; url: string | null; status: string; affiliation: string; sourceType: string; lookalike: boolean }>
+  opportunities: Array<{ id: string; ruleKey: string; title: string; status: string; gapType: string; improvements: Array<{ id: string; number: number; status: string }> }>
 }
 
 export interface FactRow {

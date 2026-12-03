@@ -20,7 +20,7 @@ import {
   geoSaveFact,
   geoSourceLabel,
 } from "./intel-actions"
-import { CATEGORY_LABEL, SOURCE_LABEL } from "./intel-labels"
+import { AFFILIATION_LABEL, CATEGORY_LABEL, SOURCE_LABEL } from "./intel-labels"
 import type { AiPreview, AiSettings, CompetitorRow, FactRow, ScopeRun } from "./intel-types"
 
 /** Stage 3 controls. Every one is a person's decision or a free analysis of stored answers — none calls an AI provider. */
@@ -195,25 +195,54 @@ export function DiscoveredActions({ siteId, name, marketplace, suggested }: { si
 
 /* ── Sources ──────────────────────────────────────────────────────────────────────────────── */
 
-export function SourceLabelSelect({ siteId, host, value, set }: { siteId: string; host: string; value: string; set: boolean }) {
+/**
+ * Kind of website and who it belongs to, set by a person. The first label is a decision; changing a
+ * label a person already set needs a reason (kept in the history). "Independent" is never offered for
+ * an owned website, marketplace, competitor, navigation link or same-name organisation.
+ */
+export function SourceLabelSelect({ siteId, host, value, set, affiliation, affiliationSet }: { siteId: string; host: string; value: string; set: boolean; affiliation?: string; affiliationSet?: boolean }) {
   const { pending, result, run } = useAction()
+  const [kind, setKind] = useState(value)
+  const [aff, setAff] = useState(affiliationSet ? (affiliation ?? "") : "")
+  const [why, setWhy] = useState("")
+  const changed = kind !== value || (aff || "") !== (affiliationSet ? (affiliation ?? "") : "")
+  const needsWhy = set && changed
+  const noIndependent = ["owned", "marketplace", "competitor", "name_clash", "navigation"].includes(kind)
   return (
-    <span className="inline-flex items-center gap-1">
-      <select
-        className={`${small} ${set ? "" : "italic text-slate-500"}`}
-        value={value}
-        disabled={pending}
-        title={set ? "Set by a person" : "Suggested by rule — choose to confirm"}
-        onChange={(e) => run(() => geoSourceLabel(siteId, host, e.target.value))}
-        aria-label={`Kind of website for ${host}`}
-      >
-        {Object.entries(SOURCE_LABEL).map(([k, v]) => (
-          <option key={k} value={k}>
-            {v}
-            {!set && k === value ? " (suggested)" : ""}
-          </option>
-        ))}
-      </select>
+    <span className="inline-flex flex-col gap-1">
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <select
+          className={`${small} ${set ? "" : "italic text-slate-500"}`}
+          value={kind}
+          disabled={pending}
+          title={set ? "Set by a person" : "Suggested by rule — choose to confirm"}
+          onChange={(e) => setKind(e.target.value)}
+          aria-label={`Kind of website for ${host}`}
+        >
+          {Object.entries(SOURCE_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+              {!set && k === value ? " (suggested)" : ""}
+            </option>
+          ))}
+        </select>
+        <select className={`${small} ${affiliationSet ? "" : "italic text-slate-500"}`} value={aff} disabled={pending} onChange={(e) => setAff(e.target.value)} aria-label={`Who ${host} belongs to`} title="Who it belongs to">
+          <option value="">{affiliationSet ? "—" : `${AFFILIATION_LABEL[affiliation ?? "unknown"] ?? affiliation} (implied)`}</option>
+          {Object.entries(AFFILIATION_LABEL)
+            .filter(([k]) => !(k === "independent" && noIndependent))
+            .map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+        </select>
+        {(changed || !set) && (
+          <button type="button" className={ghost} disabled={pending || (needsWhy && !why.trim())} onClick={() => run(() => geoSourceLabel(siteId, host, kind, why, aff || undefined))}>
+            {set ? "Save" : "Confirm"}
+          </button>
+        )}
+      </span>
+      {needsWhy && <input className={small} placeholder="Why it changes (kept in the history)" value={why} onChange={(e) => setWhy(e.target.value)} aria-label="Reason for the change" />}
       {result?.error && <Note result={result} />}
     </span>
   )
