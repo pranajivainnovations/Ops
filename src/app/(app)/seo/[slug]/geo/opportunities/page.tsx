@@ -259,10 +259,17 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
       <nav className="flex flex-wrap gap-2 text-xs" aria-label="Opportunities and improvements">
         <span className="rounded-full border border-slate-900 bg-slate-900 px-3 py-1 font-semibold text-white">Opportunities</span>
         <Link href={`${base}/geo/opportunities/improvements`} className="rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-600">
-          Improvements ({openIvs})
+          Improvements ({iv.error ? "not loaded" : openIvs})
         </Link>
       </nav>
-      {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
+      {/* A failed load is never drawn as an empty list: no zero counts, no "No tasks yet". */}
+      {res.error ? (
+        <div role="alert" className="space-y-1 rounded-xl border border-rose-200 bg-rose-50 p-5 text-xs text-rose-800">
+          <p className="font-bold">The tasks could not be loaded. This is not an empty list.</p>
+          <p>{res.error}</p>
+          <p>Nothing was changed. Reload the page in a minute.</p>
+        </div>
+      ) : (
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
         <div>
           <h3 className="text-xs font-bold text-slate-900">Recommended GEO tasks</h3>
@@ -322,6 +329,7 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
           </details>
         )}
       </section>
+      )}
     </div>
   )
 }

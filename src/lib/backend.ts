@@ -58,7 +58,18 @@ export async function callBackend<T = unknown>(
   const data = await res.json().catch(() => null)
 
   if (!res.ok) {
-    return { data: null, error: (data as { error?: string })?.error ?? "The backend rejected that request." }
+    const own = (data as { error?: string } | null)?.error
+    if (own) return { data: null, error: own }
+    /* No JSON reason means the backend itself never answered: the proxy's 502/503/504 while it was
+       down or restarting (7 Dec 2026), not a refusal. Saying "rejected" sent people looking at
+       permissions. */
+    return {
+      data: null,
+      error:
+        res.status >= 500
+          ? `The backend did not answer (HTTP ${res.status}). It may be restarting; try again in a minute.`
+          : `The backend rejected that request (HTTP ${res.status}).`,
+    }
   }
 
   return { data: data as T, error: null }
