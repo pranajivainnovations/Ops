@@ -7,6 +7,7 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 import { ga4Status, loadAcquisition, loadConversions, loadExclusions, loadReconciliation } from "../../../ga4-actions"
 import { ExcludeOrderForm, RestoreOrder } from "../../../ga4-controls"
 import type { Coverage, LandingLinks, Sums } from "../../../ga4-types"
+import { Ga4ConsentNote } from "../../../ga4-consent-note"
 import { Chip } from "../intel-ui"
 import { GeoNav } from "../ui"
 
@@ -96,6 +97,9 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
             How people arrive and what they do (Google Analytics 4), beside what was actually ordered (OPS). The two are kept apart: GA4 only sees visitors who allowed analytics, and OPS
             is the record of orders. Visits are observed, not caused — an AI answer mentioning PranaJiva is not proof of any visit here.
           </p>
+          <div className="mt-2 max-w-3xl">
+            <Ga4ConsentNote />
+          </div>
         </div>
         <nav className="flex gap-1.5" aria-label="Period">
           {DAYS.map((d) => (

@@ -577,3 +577,19 @@ Do not edit by hand, and do not delete — it is the only record of what is live
 - image:   pranajiva-ops:latest
 - target:  ubuntu@13.62.195.167:/home/ubuntu/pranajiva-ops
 - by:      crossfriend2025
+---
+- when:    2026-12-03 18:52:53 UTC  /  2026-12-04 00:22 IST
+- outcome: SUCCESS
+- commit:  6412ae6 (main)
+- tree:    clean
+- image:   pranajiva-ops:latest
+- target:  ubuntu@13.62.195.167:/home/ubuntu/pranajiva-ops
+- by:      crossfriend2025
+---
+- when:    2026-12-07 18:03:01 UTC  /  2026-12-07 23:33 IST
+- outcome: SUCCESS
+- commit:  2f02886 (main)
+- tree:    dirty
+- image:   pranajiva-ops:latest
+- target:  ubuntu@13.62.195.167:/home/ubuntu/pranajiva-ops
+- by:      crossfriend2025

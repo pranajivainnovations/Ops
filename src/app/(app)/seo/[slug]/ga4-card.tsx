@@ -3,6 +3,7 @@ import Link from "next/link"
 import { loadOpsPeople } from "@/lib/geo"
 
 import { ga4Status } from "../ga4-actions"
+import { Ga4ConsentNote } from "../ga4-consent-note"
 import { Ga4Controls, Ga4CsvUpload, Ga4SettingsForm } from "../ga4-controls"
 import type { Ga4State } from "../ga4-types"
 import { when } from "../ui"
@@ -72,6 +73,8 @@ export async function Ga4Card({ siteId, slug }: { siteId: string; slug: string }
         </div>
         <Ga4Controls siteId={siteId} configured={!!v.settings.propertyId} enabled={v.settings.enabled} canEnable={canEnable} />
       </div>
+
+      <Ga4ConsentNote compact />
 
       <Ga4SettingsForm siteId={siteId} propertyId={v.settings.propertyId} streamId={v.settings.streamId} measurementId={v.settings.measurementId} />
 
