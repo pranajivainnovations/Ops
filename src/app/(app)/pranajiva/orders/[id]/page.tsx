@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ist } from "@/lib/ist"
 import { notFound } from "next/navigation"
 
 import {
@@ -55,10 +56,7 @@ export default async function PranajivaOrderPage({
     <div className="flex min-h-0 flex-1 flex-col">
       <SectionHeader
         title={`Order #${order.displayId}`}
-        description={`${order.customerName} · ${new Date(order.createdAt).toLocaleString("en-IN", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })}`}
+        description={`${order.customerName} · ${ist(order.createdAt, "long")}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {steps
@@ -169,12 +167,7 @@ export default async function PranajivaOrderPage({
                       <span className="text-slate-500">
                         {" "}
                         to {m.mobile} ·{" "}
-                        {new Date(m.sentAt).toLocaleString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+                        {ist(m.sentAt)}
                         {m.templateLabel ? ` · ${m.templateLabel}` : ""}
                       </span>
                       {m.error && (
@@ -241,12 +234,7 @@ export default async function PranajivaOrderPage({
                     {STATUS[e.status as keyof typeof STATUS]?.label ?? e.status.replace(/_/g, " ")}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    {new Date(e.at).toLocaleString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {ist(e.at)}
                     {" · "}
                     {e.actor === "system" ? "system" : (names[e.actor] ?? "an ops user")}
                   </p>

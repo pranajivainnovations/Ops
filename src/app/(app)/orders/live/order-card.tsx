@@ -1,5 +1,6 @@
 "use client"
 
+import { ist } from "@/lib/ist"
 import { useState, useTransition } from "react"
 
 import { assignOrderToBaker, moveOrder } from "./actions"
@@ -158,12 +159,7 @@ export default function OrderCard({
             </p>
           )}
           <p className="mt-0.5 text-xs text-slate-400">
-            {new Date(order.createdAt).toLocaleString("en-IN", {
-              day: "numeric",
-              month: "short",
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            {ist(order.createdAt)}
           </p>
         </div>
       </div>
@@ -258,12 +254,7 @@ export default function OrderCard({
             {order.events.map((e, n) => (
               <li key={n} className="flex gap-2">
                 <span className="tabular-nums text-slate-400">
-                  {new Date(e.at).toLocaleString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
+                  {ist(e.at)}
                 </span>
                 <span>
                   {readable(e.status)}

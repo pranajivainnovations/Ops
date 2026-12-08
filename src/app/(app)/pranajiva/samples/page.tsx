@@ -1,4 +1,5 @@
 import { EmptyRow, SectionHeader, StatCard } from "../_components/section"
+import { ist } from "@/lib/ist"
 import MoveButton from "./move-button"
 import {
   addressLines,
@@ -63,8 +64,16 @@ export default async function PranajivaSamplesPage() {
     <div>
       <SectionHeader
         title="Free samples"
-        description="Requests from pranajiva.in/sample. One sachet per mobile number, posted in batches."
+        description="Free samples have ended. New requests are refused by the backend; the requests already received stay here as history."
       />
+
+      <div className="mx-6 mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+        <p className="font-semibold text-slate-800">Discontinued</p>
+        <p className="mt-1">
+          pranajiva.in no longer offers free samples, and /sample is now a guide to choosing a first product. Nothing here
+          is deleted. Requests not yet posted are yours to decide: approve and post them, or decline them.
+        </p>
+      </div>
 
       <div className="grid gap-3 p-6 sm:grid-cols-3">
         <StatCard
@@ -181,7 +190,7 @@ function Row({ row, quiet }: { row: SampleRequestRow; quiet: boolean }) {
           <p className="mt-2 text-xs text-slate-500">
             {row.email}
             {" · "}
-            {new Date(row.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+            {ist(row.createdAt, "long")}
           </p>
 
           {row.reason && (

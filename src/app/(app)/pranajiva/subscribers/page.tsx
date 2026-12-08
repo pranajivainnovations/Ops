@@ -1,4 +1,5 @@
 import { EmptyRow, SectionHeader, StatCard } from "../_components/section"
+import { ist } from "@/lib/ist"
 import { listSubscribers, newsletterReady } from "@/lib/pranajiva/newsletter"
 
 export const dynamic = "force-dynamic"
@@ -105,7 +106,7 @@ export default async function PranajivaSubscribersPage() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-slate-500">
-                        {new Date(r.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                        {ist(r.createdAt, "long")}
                       </td>
                       <td className="px-4 py-2 text-slate-500">{r.source}</td>
                     </tr>

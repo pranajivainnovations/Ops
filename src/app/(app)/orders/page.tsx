@@ -1,4 +1,5 @@
 import { getDbPool } from "@/lib/db"
+import { ist } from "@/lib/ist"
 import { assignBakerFromOrder } from "./actions"
 import StatusControl from "./status-control"
 
@@ -277,7 +278,7 @@ export default async function OrdersPage({
                         </span>
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        {new Date(o.created_at).toLocaleString("en-IN")}
+                        {ist(o.created_at, "long")}
                         {o.city ? ` · ${o.city}` : ""}
                         {o.postal_code ? ` ${o.postal_code}` : ""}
                       </p>

@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { ist } from "@/lib/ist"
 import { listOrders, PAYMENT, rupees, STATUS, type OrderListRow } from "@/lib/pranajiva/orders"
 import { SectionHeader, StatCard } from "../_components/section"
 import MoveButton from "./move-button"
@@ -183,12 +184,7 @@ function Row({
           #{order.displayId}
         </Link>
         <p className="mt-0.5 text-[11px] text-slate-400">
-          {new Date(order.createdAt).toLocaleString("en-IN", {
-            day: "numeric",
-            month: "short",
-            hour: "numeric",
-            minute: "2-digit",
-          })}
+          {ist(order.createdAt)}
         </p>
       </td>
 

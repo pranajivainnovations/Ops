@@ -173,7 +173,7 @@ const BRANDS: Brand[] = [
           /* Beside orders because it is the same job — an address, and something to put in an
              envelope. It is also the only inbox these requests have: nothing in this stack can
              email anyone when one arrives. */
-          { href: "/pranajiva/samples", label: "Free samples", icon: "tag" },
+          { href: "/pranajiva/samples", label: "Free samples (ended)", icon: "tag" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */
           { href: "/pranajiva/subscribers", label: "Email sign-ups", icon: "message" },
           /* pranajiva.in/tracker usage. Counts only — the health data is encrypted and private. */
