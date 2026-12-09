@@ -1,7 +1,14 @@
 import { deleteTemplate, saveFlow, saveOrderNotifyRule, saveTemplate } from "./actions"
 import OrderSmsTest from "./order-sms-test"
 import TestPanel from "./test-panel"
-import { FLOW_LIMITS, getFlows, getOrderNotifyRules, getTemplates } from "./data"
+import { FLOW_LIMITS, getFlows, getOrderNotifyRules, getOwnerAlertHistory, getTemplates } from "./data"
+
+/** Owner alerts — every `ops_` rule goes to the on-call number, never to a customer. */
+const OWNER_RULE_LABEL: Record<string, string> = {
+  ops_new_order: "New order — internal alert",
+  ops_attention_escalated: "Order needs attention (24 h) — internal alert",
+  ops_attention_critical: "Order critical (48 h) — internal alert",
+}
 
 export const dynamic = "force-dynamic"
 
@@ -34,10 +41,11 @@ export default async function MessagingPage({
   searchParams: Promise<{ error?: string; saved?: string }>
 }) {
   const { error, saved } = await searchParams
-  const [templates, flows, orderRules] = await Promise.all([
+  const [templates, flows, orderRules, alertHistory] = await Promise.all([
     getTemplates(),
     getFlows(),
     getOrderNotifyRules(),
+    getOwnerAlertHistory(),
   ])
 
   const activeTemplates = templates.filter((t) => t.isActive)
@@ -329,9 +337,7 @@ export default async function MessagingPage({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-sm font-semibold text-slate-900">
-                      {r.status === "ops_new_order"
-                        ? "New order — internal alert"
-                        : r.status.replace(/_/g, " ")}
+                      {OWNER_RULE_LABEL[r.status] ?? r.status.replace(/_/g, " ")}
                     </span>
                     <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                       {r.brand}
@@ -368,7 +374,7 @@ export default async function MessagingPage({
 
                   {/* Only on an internal alert. A customer-facing rule has no number to choose —
                       it goes to whoever placed the order, which is not a setting. */}
-                  {r.status === "ops_new_order" && (
+                  {r.status.startsWith("ops_") && (
                     <div className="min-w-[10rem]">
                       <label className={labelClass}>Goes to</label>
                       <input
@@ -401,6 +407,35 @@ export default async function MessagingPage({
                 )}
               </form>
             ))}
+          </div>
+
+          {/* Every attempt at the owner alert, newest first. A failed send is retried every five
+              minutes, up to three attempts, for orders from the last six hours only. */}
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-xs font-bold text-slate-900">Owner alerts — delivery history</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Each attempt, newest first. A failed alert is tried again every five minutes, up to
+              three times, and only for orders from the last six hours. Attention alerts go at most
+              once per order per level. Switching an alert on never sends anything about older orders.
+            </p>
+            {alertHistory.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-400">No alert has been attempted yet.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-slate-100 text-xs">
+                {alertHistory.map((a, i) => (
+                  <li key={i} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
+                    <span className="font-mono font-semibold text-slate-900">#{a.displayId}</span>
+                    <span className="text-slate-500">{a.kind}</span>
+                    <span className={a.sentOk ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>
+                      {a.sentOk ? "Sent" : "Failed"}
+                    </span>
+                    <span className="tabular-nums text-slate-500">{fmt.format(new Date(a.sentAt))}</span>
+                    <span className="text-slate-400">to …{a.mobileTail}</span>
+                    {a.error && <span className="text-rose-600">{a.error}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
 

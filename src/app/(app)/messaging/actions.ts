@@ -288,7 +288,7 @@ export async function saveOrderNotifyRule(formData: FormData) {
    * somehow carried a number would be quietly telling us to send a customer's order update to a
    * stranger. Ignored rather than refused, so nothing about the rest of the save changes.
    */
-  const internal = status === "ops_new_order"
+  const internal = status.startsWith("ops_")
   const typedMobile = str(formData, "recipientMobile").replace(/\D/g, "").slice(-10)
 
   if (internal) {

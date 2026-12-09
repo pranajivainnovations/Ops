@@ -113,6 +113,12 @@ export interface OrderListRow {
   city: string | null
   itemCount: number
   itemSummary: string
+  /**
+   * Set when somebody marked this a test order (OPS → SEO → GA4 impact → Test orders). Such an
+   * order is kept exactly as it was — record, payment, events — but left out of every queue and
+   * total on the orders screen. Restoring the exclusion there brings it straight back.
+   */
+  excludedReason: string | null
 }
 
 /**
@@ -126,6 +132,9 @@ export async function listOrders(): Promise<OrderListRow[]> {
     `SELECT o.id, o.display_id, o.status, o.payment_status, o.payment_method,
             o.payable_paise, o.credit_applied_paise, o.created_at,
             o.address, c.phone AS customer_phone,
+            (SELECT e.reason FROM seo.order_exclusions e
+              WHERE e.order_id = o.id AND e.restored_at IS NULL
+              ORDER BY e.excluded_at DESC LIMIT 1) AS excluded_reason,
             (SELECT count(*)::int FROM orders.order_items i WHERE i.order_id = o.id) AS item_count,
             COALESCE((
               SELECT string_agg(
@@ -162,6 +171,7 @@ function toListRow(r: Record<string, any>): OrderListRow {
     city: address.city ?? null,
     itemCount: r.item_count,
     itemSummary: r.item_summary,
+    excludedReason: r.excluded_reason ?? null,
   }
 }
 
@@ -204,6 +214,9 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 
   const { rows } = await getDbPool().query(
     `SELECT o.*, c.phone AS customer_phone,
+            (SELECT e.reason FROM seo.order_exclusions e
+              WHERE e.order_id = o.id AND e.restored_at IS NULL
+              ORDER BY e.excluded_at DESC LIMIT 1) AS excluded_reason,
             (SELECT count(*)::int FROM orders.order_items i WHERE i.order_id = o.id) AS item_count,
             COALESCE((
               SELECT string_agg(

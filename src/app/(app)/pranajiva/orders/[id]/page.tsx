@@ -14,6 +14,8 @@ import {
 } from "@/lib/pranajiva/orders"
 import { SectionHeader } from "../../_components/section"
 import MoveButton from "../move-button"
+import AttentionPanel from "../attention-panel"
+import { getOrderAttention, LEVEL, STATE } from "@/lib/pranajiva/attention"
 
 export const dynamic = "force-dynamic"
 
@@ -51,6 +53,10 @@ export default async function PranajivaOrderPage({
     tone: "text-slate-600",
   }
   const steps = nextSteps(order.status)
+  const attention = await getOrderAttention(order.id)
+  const remindAtLocal = attention?.remindAt
+    ? new Date(new Date(attention.remindAt).getTime() + 330 * 60_000).toISOString().slice(0, 16)
+    : ""
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -69,9 +75,6 @@ export default async function PranajivaOrderPage({
                   label={s === "out_for_delivery" ? "Mark on the way" : "Mark delivered"}
                 />
               ))}
-            {steps.includes("cancelled") && (
-              <MoveButton orderId={order.id} next="cancelled" label="Cancel" tone="danger" />
-            )}
             <Link
               href="/pranajiva/orders"
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -81,6 +84,12 @@ export default async function PranajivaOrderPage({
           </div>
         }
       />
+
+      {order.excludedReason && (
+        <p className="mx-6 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+          <strong>Test order — left out of order queues and totals.</strong> {order.excludedReason}
+        </p>
+      )}
 
       <div className="grid gap-4 px-6 py-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
@@ -184,6 +193,51 @@ export default async function PranajivaOrderPage({
         </div>
 
         <aside className="space-y-4">
+          {attention && order.status !== "cancelled" && order.status !== "delivered" && (
+            <Panel
+              title="Follow-up"
+              hint="Orders are never cancelled automatically. A person follows up, and only a person cancels."
+            >
+              {attention.level && (
+                <p className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${LEVEL[attention.level].chip}`}>
+                    {LEVEL[attention.level].label}
+                  </span>
+                  <span className="font-medium text-slate-800">{attention.reason}</span>
+                  {!attention.visible && <span className="text-slate-400">(resolved at this level)</span>}
+                </p>
+              )}
+              {attention.paymentFailure && (
+                <p className="mb-3 text-[11px] text-rose-700">{attention.paymentFailure}</p>
+              )}
+              <p className="mb-3 text-[11px] text-slate-500">
+                {STATE[attention.state]}
+                {attention.paymentCheckedAt && ` · payment last checked ${ist(attention.paymentCheckedAt)}`}
+              </p>
+              <AttentionPanel
+                orderId={order.id}
+                state={attention.state}
+                remindAtLocal={remindAtLocal}
+                canCheckPayment={order.paymentMethod !== "cod" && order.paymentStatus !== "paid"}
+                canCancel={steps.includes("cancelled")}
+                paid={order.paymentStatus === "paid"}
+              />
+            </Panel>
+          )}
+          {attention && attention.notes.length > 0 && (
+            <Panel title="Follow-up history" hint="Notes, reminders, payment checks and cancellation reasons. Not shown to the customer; cannot be edited.">
+              <ol className="space-y-2 text-xs">
+                {attention.notes.map((n, i) => (
+                  <li key={i}>
+                    <p className="text-slate-800">{n.note}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {ist(n.createdAt)} · {n.createdBy}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </Panel>
+          )}
           <Panel title="Deliver to">
             <address className="space-y-0.5 text-xs not-italic leading-relaxed text-slate-700">
               <p className="font-semibold text-slate-900">{order.customerName}</p>

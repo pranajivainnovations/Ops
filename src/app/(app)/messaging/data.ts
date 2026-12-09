@@ -168,8 +168,10 @@ export async function getOrderNotifyRules(): Promise<OrderNotifyRule[]> {
     `SELECT r.brand, r.status, r.template_id, t.label AS template_label,
             r.is_enabled, r.note, r.updated_by, r.updated_at, r.recipient_mobile,
             (SELECT count(*)::int FROM orders.notifications n
+               JOIN orders.orders o ON o.id = n.order_id AND o.brand = r.brand
               WHERE n.status = r.status AND n.sent_ok) AS sent_count,
             (SELECT n.error FROM orders.notifications n
+               JOIN orders.orders o ON o.id = n.order_id AND o.brand = r.brand
               WHERE n.status = r.status AND NOT n.sent_ok
               ORDER BY n.sent_at DESC LIMIT 1) AS last_error
        FROM orders.notify_rules r
@@ -177,7 +179,7 @@ export async function getOrderNotifyRules(): Promise<OrderNotifyRule[]> {
       ORDER BY r.brand,
                /* The order a customer meets them in, not alphabetical. */
                array_position(
-                 ARRAY['ops_new_order','placed','paid','accepted','making','out_for_delivery','delivered','cancelled'],
+                 ARRAY['ops_new_order','ops_attention_escalated','ops_attention_critical','placed','paid','accepted','making','out_for_delivery','delivered','cancelled'],
                  r.status)`
   )
 
@@ -193,5 +195,44 @@ export async function getOrderNotifyRules(): Promise<OrderNotifyRule[]> {
     updatedAt: r.updated_at,
     sentCount: r.sent_count,
     lastError: r.last_error,
+  }))
+}
+
+export interface OwnerAlertAttempt {
+  displayId: number
+  brand: string
+  /** Which owner alert: new order, needs attention (24 h) or critical (48 h). */
+  kind: string
+  sentOk: boolean
+  error: string | null
+  sentAt: string
+  /** Last four digits only: enough to see which number it went to, without printing it in full. */
+  mobileTail: string
+}
+
+/**
+ * The last attempts at the owner's new-order alert, successes and failures alike.
+ *
+ * Every attempt is its own row (the log is append-only), so a retried alert shows as one or more
+ * failures followed by a success — which is the history somebody needs when asking "did it text me?".
+ */
+export async function getOwnerAlertHistory(limit = 20): Promise<OwnerAlertAttempt[]> {
+  const { rows } = await getDbPool().query(
+    `SELECT o.display_id, o.brand, n.status, n.sent_ok, n.error, n.sent_at, right(n.mobile, 4) AS tail
+       FROM orders.notifications n
+       JOIN orders.orders o ON o.id = n.order_id
+      WHERE left(n.status, 4) = 'ops_'
+      ORDER BY n.sent_at DESC
+      LIMIT $1`,
+    [limit]
+  )
+  return rows.map((r) => ({
+    displayId: r.display_id,
+    brand: r.brand,
+    kind: r.status === "ops_new_order" ? "New order" : r.status === "ops_attention_critical" ? "Critical" : "Needs attention",
+    sentOk: r.sent_ok,
+    error: r.error,
+    sentAt: new Date(r.sent_at).toISOString(),
+    mobileTail: r.tail,
   }))
 }
