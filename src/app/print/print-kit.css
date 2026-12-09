@@ -1,0 +1,122 @@
+/* PranaJiva Print Kit — A4, black and white. Everything is prefixed pk- so nothing else in OPS is touched. */
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+.pk-root {
+  background: #e7e5e4;
+  min-height: 100vh;
+  color: #000;
+  font-family: "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  padding-bottom: 24px;
+}
+
+/* ── Screen-only toolbar ─────────────────────────────────────────────────── */
+.pk-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #fff;
+  border-bottom: 1px solid #d6d3d1;
+  padding: 12px 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.pk-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pk-toolbar h1 { font-size: 15px; font-weight: 700; margin: 0; margin-right: auto; }
+.pk-btn {
+  border: 1px solid #a8a29e; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+  background: #fff; color: #1c1917; cursor: pointer; text-decoration: none;
+}
+.pk-btn-primary { background: #1c1917; color: #fff; border-color: #1c1917; }
+.pk-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.pk-problems { margin: 0; padding: 8px 12px 8px 28px; border: 1px solid #f59e0b; background: #fffbeb; border-radius: 8px; color: #78350f; }
+.pk-problems li { margin: 2px 0; }
+.pk-blocked { padding: 10px 12px; border: 1px solid #fca5a5; background: #fef2f2; border-radius: 8px; color: #7f1d1d; font-weight: 600; }
+.pk-pages { margin: 0; padding-left: 18px; color: #44403c; }
+.pk-note { color: #57534e; font-size: 12px; margin: 0; }
+
+/* ── Pages ───────────────────────────────────────────────────────────────── */
+.pk-page {
+  width: 210mm;
+  height: 297mm;
+  margin: 16px auto;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
+  overflow: hidden;
+  position: relative;
+  break-after: page;
+  page-break-after: always;
+}
+.pk-page:last-child { break-after: auto; page-break-after: auto; }
+.pk-page-tag { position: absolute; top: -14px; left: 0; font-size: 10px; color: #57534e; }
+
+/* Page 1: label on top, cut line, packing slip below */
+.pk-label {
+  height: 128mm;
+  box-sizing: border-box;
+  padding: 12mm 14mm 8mm;
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+}
+.pk-label-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 2mm; }
+.pk-label-head b { font-size: 11pt; letter-spacing: 0.12em; }
+.pk-label-head span { font-size: 11pt; font-weight: 700; }
+.pk-to-name { font-size: 20pt; font-weight: 700; line-height: 1.15; margin-top: 2mm; }
+.pk-to-lines { font-size: 14pt; line-height: 1.35; }
+.pk-pin { font-size: 22pt; font-weight: 800; letter-spacing: 0.08em; }
+.pk-phone { font-size: 14pt; font-weight: 600; }
+.pk-from { margin-top: auto; border-top: 0.75pt solid #000; padding-top: 2mm; font-size: 9.5pt; line-height: 1.35; }
+.pk-from b { letter-spacing: 0.1em; font-size: 8.5pt; display: block; }
+
+.pk-cut {
+  height: 8mm;
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  padding: 0 8mm;
+  font-size: 8.5pt;
+  color: #000;
+}
+.pk-cut::before, .pk-cut::after { content: ""; flex: 1; border-top: 1pt dashed #000; }
+
+.pk-slip { padding: 6mm 14mm 10mm; box-sizing: border-box; height: 161mm; display: flex; flex-direction: column; gap: 4mm; }
+.pk-slip-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1pt solid #000; padding-bottom: 2mm; }
+.pk-slip-head strong { font-size: 15pt; letter-spacing: 0.02em; }
+.pk-slip-head span { font-size: 10pt; }
+.pk-for { font-size: 11pt; margin: 0; }
+.pk-items { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+.pk-items th { text-align: left; font-size: 8.5pt; letter-spacing: 0.08em; border-bottom: 0.75pt solid #000; padding: 1.5mm 0; }
+.pk-items td { padding: 1.8mm 0; border-bottom: 0.5pt solid #999; vertical-align: top; }
+.pk-items .pk-qty { text-align: right; width: 18mm; font-variant-numeric: tabular-nums; }
+
+.pk-pay { display: flex; gap: 7mm; align-items: center; border: 1.25pt solid #000; padding: 5mm; border-radius: 2mm; }
+.pk-qr { width: 42mm; height: 42mm; flex: none; }
+.pk-qr svg { width: 100%; height: 100%; display: block; }
+.pk-noqr { width: 42mm; height: 42mm; flex: none; border: 1pt dashed #000; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 8.5pt; padding: 3mm; box-sizing: border-box; }
+.pk-pay-text { display: grid; gap: 1.5mm; font-size: 10.5pt; }
+.pk-pay-amount { font-size: 22pt; font-weight: 800; }
+.pk-pay-text small { font-size: 8.5pt; }
+.pk-slip-foot { margin-top: auto; font-size: 9pt; border-top: 0.5pt solid #999; padding-top: 2mm; }
+
+/* Inserts: one per page */
+.pk-insert { padding: 30mm 26mm; display: flex; flex-direction: column; }
+.pk-insert-brand { font-size: 10pt; letter-spacing: 0.3em; text-transform: uppercase; margin: 0 0 14mm; }
+.pk-insert h2 { font-family: Georgia, "Times New Roman", serif; font-size: 26pt; font-weight: 700; line-height: 1.2; margin: 0 0 10mm; text-wrap: balance; }
+.pk-insert-body { font-family: Georgia, "Times New Roman", serif; font-size: 13.5pt; line-height: 1.6; white-space: pre-line; max-width: 150mm; }
+.pk-insert-foot { margin-top: auto; font-size: 9pt; letter-spacing: 0.12em; text-transform: uppercase; }
+.pk-insert-offer h2 { border-bottom: 1.5pt solid #000; padding-bottom: 5mm; }
+
+.pk-missing { color: #b91c1c; font-weight: 700; font-size: 11pt; border: 1px dashed #b91c1c; padding: 0 4px; }
+
+@media print {
+  .pk-root { background: #fff; padding: 0; min-height: 0; }
+  .pk-toolbar, .pk-page-tag, .pk-missing { display: none !important; }
+  .pk-page { margin: 0; box-shadow: none; }
+  body { background: #fff !important; }
+}

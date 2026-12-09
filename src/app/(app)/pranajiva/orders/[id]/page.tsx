@@ -75,6 +75,14 @@ export default async function PranajivaOrderPage({
                   label={s === "out_for_delivery" ? "Mark on the way" : "Mark delivered"}
                 />
               ))}
+            {order.status !== "cancelled" && (
+              <Link
+                href={`/print/pranajiva/order/${order.id}`}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Print kit
+              </Link>
+            )}
             <Link
               href="/pranajiva/orders"
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"

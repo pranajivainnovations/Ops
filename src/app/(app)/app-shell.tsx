@@ -174,6 +174,8 @@ const BRANDS: Brand[] = [
              envelope. It is also the only inbox these requests have: nothing in this stack can
              email anyone when one arrives. */
           { href: "/pranajiva/samples", label: "Free samples (ended)", icon: "tag" },
+          /* Return address, UPI payee and inserts for the printed dispatch kit. */
+          { href: "/pranajiva/print-kit", label: "Print kit", icon: "printer" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */
           { href: "/pranajiva/subscribers", label: "Email sign-ups", icon: "message" },
           /* pranajiva.in/tracker usage. Counts only — the health data is encrypted and private. */
@@ -248,6 +250,7 @@ const ICONS: Record<string, React.ReactNode> = {
   store: <path d="M3 7l1.5-3h11L17 7M3 7h14M3 7v9h14V7M7 16v-4h6v4" />,
   pin: <path d="M10 17s5-4.6 5-8a5 5 0 1 0-10 0c0 3.4 5 8 5 8zM10 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />,
   tag: <path d="M3 9.5V4h5.5l8 8-5.5 5.5-8-8zM6.2 6.2h.01" />,
+  printer: <path d="M6 7V3h8v4M6 14H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2M6 11h8v6H6z" />,
   sliders: <path d="M4 6h12M4 10h12M4 14h12M8 4v4M13 8v4M6 12v4" />,
   grid: <path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z" />,
   phone: <path d="M6.5 3h-2A1.5 1.5 0 0 0 3 4.5C3 11.4 8.6 17 15.5 17A1.5 1.5 0 0 0 17 15.5v-2l-3.5-1.5-1.5 2a11 11 0 0 1-4.5-4.5l2-1.5L6.5 3z" />,

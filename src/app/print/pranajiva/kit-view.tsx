@@ -1,0 +1,167 @@
+import PrintButton from "./[kind]/[id]/print-button"
+import { INSERT_KINDS, mobile10, type Kit } from "@/lib/pranajiva/print-kit"
+
+/**
+ * The kit as it prints: page 1 is the shipping label (top, cut off along the dashed line) and the
+ * customer-facing packing slip (bottom, with the Scan & Pay block when money is due); each insert
+ * follows on its own page. The toolbar above the pages is screen-only and never prints.
+ *
+ * Pure: takes a built kit and an already-rendered QR, touches no database.
+ */
+export default function KitView({ kit, qrSvg, backHref }: { kit: Kit; qrSvg: string | null; backHref: string }) {
+  const { record, settings, payment } = kit
+  const r = record.recipient
+  const phone10 = mobile10(r.phone)
+  const missing = (v: string, what: string) => (v.trim() ? v : <span className="pk-missing">{what} missing</span>)
+  const returnLines = [
+    settings.returnName,
+    settings.returnLine1,
+    settings.returnLine2,
+    [settings.returnCity, settings.returnState].filter(Boolean).join(", ") + (settings.returnPincode ? ` ${settings.returnPincode}` : ""),
+    settings.returnPhone ? `Ph: ${settings.returnPhone}` : "",
+  ].filter((l) => l.trim())
+
+  const pages = [
+    `Shipping label + packing slip${payment ? ` (Scan & Pay ${payment.amountLabel})` : ""}`,
+    ...kit.inserts.map((p) => `${p.why}: “${p.title}”`),
+  ]
+
+  return (
+    <>
+      <div className="pk-toolbar">
+        <div className="pk-toolbar-row">
+          <h1>
+            Print kit · {record.refLabel}
+          </h1>
+          <a href={backHref} className="pk-btn">
+            Back
+          </a>
+          {!record.blocked && <PrintButton problems={kit.problems.length} />}
+        </div>
+        {record.blocked && <div className="pk-blocked">{record.blocked}</div>}
+        {kit.problems.length > 0 && (
+          <ul className="pk-problems">
+            {kit.problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        )}
+        {!record.blocked && (
+          <>
+            <ol className="pk-pages">
+              {pages.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ol>
+            <p className="pk-note">
+              Printing or reprinting changes nothing: the order or sample is not marked paid, collected, dispatched or
+              delivered, and no new payment request is created. Record a UPI payment through the usual process once it
+              is confirmed.
+            </p>
+          </>
+        )}
+      </div>
+
+      {!record.blocked && (
+        <main>
+          <section className="pk-page" aria-label="Page 1: shipping label and packing slip">
+            <div className="pk-label">
+              <div className="pk-label-head">
+                <b>SHIP TO</b>
+                <span>{record.refLabel}</span>
+              </div>
+              <div className="pk-to-name">{missing(r.name, "Name")}</div>
+              <div className="pk-to-lines">
+                <div>{missing(r.line1, "Street line")}</div>
+                {r.line2 && <div>{r.line2}</div>}
+                {r.landmark && <div>Near {r.landmark}</div>}
+                <div>
+                  {missing(r.city, "City")}, {missing(r.state, "State")}
+                </div>
+              </div>
+              <div className="pk-pin">PIN {missing(r.pincode, "Pincode")}</div>
+              <div className="pk-phone">
+                Mobile: {phone10 ? `${phone10.slice(0, 5)} ${phone10.slice(5)}` : missing(r.phone, "Phone")}
+              </div>
+              <div className="pk-from">
+                <b>FROM / IF UNDELIVERED, RETURN TO</b>
+                {returnLines.length ? returnLines.join(" · ") : <span className="pk-missing">Return address not set</span>}
+              </div>
+            </div>
+
+            <div className="pk-cut">✂ Cut along the line. The part above is the parcel label.</div>
+
+            <div className="pk-slip">
+              <div className="pk-slip-head">
+                <strong>PranaJiva</strong>
+                <span>
+                  {record.refLabel} · {record.dateLabel}
+                </span>
+              </div>
+              <p className="pk-for">Packed for {r.name || "you"}</p>
+              <table className="pk-items">
+                <thead>
+                  <tr>
+                    <th>ITEM</th>
+                    <th className="pk-qty">QTY</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {record.items.map((i, k) => (
+                    <tr key={k}>
+                      <td>{i.title}</td>
+                      <td className="pk-qty">{i.qty}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {payment && (
+                <div className="pk-pay">
+                  {qrSvg ? (
+                    <div className="pk-qr" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                  ) : (
+                    <div className="pk-noqr">QR unavailable: UPI payee not set in OPS</div>
+                  )}
+                  <div className="pk-pay-text">
+                    <span>{qrSvg ? "Scan & Pay" : "Amount due"}</span>
+                    <span className="pk-pay-amount">{payment.amountLabel}</span>
+                    {qrSvg ? (
+                      <>
+                        <span>
+                          Pay to <b>{payment.payeeName}</b>
+                        </span>
+                        <span>UPI ID: {payment.vpa}</span>
+                      </>
+                    ) : null}
+                    <span>Reference: {payment.refLabel}</span>
+                    <small>
+                      {qrSvg
+                        ? `Scan with any UPI app. ${payment.amountLabel} fills in automatically.`
+                        : "The PranaJiva team will share how to pay."}
+                    </small>
+                  </div>
+                </div>
+              )}
+
+              <div className="pk-slip-foot">Thank you for choosing PranaJiva.</div>
+            </div>
+          </section>
+
+          {kit.inserts.map((p, i) => (
+            <section
+              key={i}
+              className={`pk-page pk-insert pk-insert-${p.kind}`}
+              aria-label={`Page ${i + 2}: ${INSERT_KINDS[p.kind]}`}
+            >
+              <p className="pk-insert-brand">PranaJiva</p>
+              <h2>{p.title}</h2>
+              <div className="pk-insert-body">{p.body}</div>
+              <p className="pk-insert-foot">pranajiva.in</p>
+            </section>
+          ))}
+        </main>
+      )}
+    </>
+  )
+}

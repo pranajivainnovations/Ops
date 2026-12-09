@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { EmptyRow, SectionHeader, StatCard } from "../_components/section"
 import { ist } from "@/lib/ist"
 import MoveButton from "./move-button"
@@ -206,8 +208,17 @@ function Row({ row, quiet }: { row: SampleRequestRow; quiet: boolean }) {
           )}
         </div>
 
-        {moves.length > 0 && (
+        {(moves.length > 0 || row.status === "approved" || row.status === "dispatched") && (
           <div className="flex flex-wrap gap-2">
+            {/* Kits are for requests that are actually going out: approved, or posted (reprints). */}
+            {(row.status === "approved" || row.status === "dispatched") && (
+              <Link
+                href={`/print/pranajiva/sample/${row.id}`}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Print kit
+              </Link>
+            )}
             {moves.map((next) => (
               <MoveButton
                 key={next}
