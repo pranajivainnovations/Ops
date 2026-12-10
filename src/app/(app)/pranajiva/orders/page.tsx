@@ -269,6 +269,16 @@ function Row({
       </td>
 
       <td className="px-4 py-3 text-right whitespace-nowrap">
+        <div className="flex items-center justify-end gap-2">
+        {order.status !== "cancelled" && (
+          <Link
+            href={`/print/pranajiva/order/${order.id}`}
+            target="_blank"
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Print kit
+          </Link>
+        )}
         {action === "cancel" ? (
           <Link
             href={`/pranajiva/orders/${order.id}`}
@@ -288,6 +298,7 @@ function Row({
             )}
           </>
         )}
+        </div>
       </td>
     </tr>
   )
