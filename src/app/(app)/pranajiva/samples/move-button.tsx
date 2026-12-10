@@ -44,8 +44,8 @@ export default function MoveButton({
   function press() {
     let note: string | undefined
 
-    if (next === "rejected") {
-      const given = prompt("Why are you declining this one? It is kept on the row.")
+    if (next === "rejected" || next === "cancelled") {
+      const given = prompt(next === "cancelled" ? "Why is this being cancelled? It is kept on the row." : "Why are you declining this one? It is kept on the row.")
       /* Cancelling the prompt returns null, which means they changed their mind — not an empty
          reason. Only an actually-empty string is an error worth stating. */
       if (given === null) return

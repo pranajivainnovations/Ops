@@ -84,9 +84,11 @@ export const ORDER_ITEMS_SQL = `
 
 export const SAMPLE_SQL = `
   SELECT s.id::text, s.name, s.phone, s.product_handle, s.address_line1, s.address_line2, s.landmark,
-         s.city, s.state, s.pincode, s.status, s.created_at, p.title AS product_title
+         s.city, s.state, s.pincode, s.status, s.created_at, p.title AS product_title,
+         sc.ref AS campaign_ref
     FROM support.sample_requests s
     LEFT JOIN product p ON p.handle = s.product_handle AND p.deleted_at IS NULL
+    LEFT JOIN support.sample_campaigns sc ON sc.id = s.campaign_id
    WHERE s.id = $1::uuid AND s.brand = 'pranajiva'`
 
 /** Medusa variant → its product's handle and title, for matching usage cards. */
@@ -173,6 +175,20 @@ export async function orderKitRecord(id: string): Promise<KitRecord | null> {
 }
 
 /** The sample request as a kit record. Kits are for approved (and already posted, for reprints) requests. */
+/**
+ * The full-size product link printed on a campaign sample's slip (and as a QR). Tagged with the
+ * campaign reference only — no request id, name or number — so it identifies the campaign, not the
+ * person.
+ */
+export function sampleFullSize(handle: string, title: string | null, campaignRef: string) {
+  const q = new URLSearchParams({ utm_source: "sample", utm_medium: "print_kit", utm_campaign: campaignRef })
+  return {
+    url: `https://pranajiva.in/shop/${encodeURIComponent(handle)}?${q.toString()}`,
+    productName: title ? plainName(title) : handle,
+    campaignRef,
+  }
+}
+
 export async function sampleKitRecord(id: string): Promise<KitRecord | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null
   const { rows } = await getDbPool().query(SAMPLE_SQL, [id])
@@ -204,6 +220,7 @@ export async function sampleKitRecord(id: string): Promise<KitRecord | null> {
       },
     ],
     dueInPaise: 0,
+    fullSize: s.campaign_ref ? sampleFullSize(s.product_handle, s.product_title, s.campaign_ref) : null,
     blocked:
       s.status === "approved" || s.status === "dispatched"
         ? null

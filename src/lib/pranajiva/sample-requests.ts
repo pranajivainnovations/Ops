@@ -19,7 +19,7 @@ import { getDbPool } from "@/lib/db"
  * nothing behind it.
  */
 
-export type SampleStatus = "new" | "approved" | "dispatched" | "rejected"
+export type SampleStatus = "new" | "approved" | "dispatched" | "delivered" | "rejected" | "cancelled"
 
 export const SAMPLE_STATUS: Record<
   SampleStatus,
@@ -40,24 +40,47 @@ export const SAMPLE_STATUS: Record<
     chip: "bg-emerald-100 text-emerald-800",
     blurb: "In the post.",
   },
+  delivered: {
+    label: "Delivered",
+    chip: "bg-emerald-200 text-emerald-900",
+    blurb: "Arrived. Conversion is counted from this date.",
+  },
   rejected: {
     label: "Declined",
     chip: "bg-slate-100 text-slate-600",
     blurb: "Not sending — the note says why.",
   },
+  cancelled: {
+    label: "Cancelled",
+    chip: "bg-slate-100 text-slate-600",
+    blurb: "Withdrawn after acceptance — the note says why.",
+  },
 }
 
 /** What an operator can do next, given where a request is. */
-export function nextStatuses(status: SampleStatus): SampleStatus[] {
+/**
+ * What an operator can do next, given where a request is.
+ *
+ * Campaign requests hold a slot in their campaign's cap. Declining or cancelling one releases that
+ * slot, once, and it is final: a released request cannot be re-approved, because re-approving would
+ * need a slot that may since have gone to someone else. Historical (campaign-less) requests keep
+ * their old moves. Pausing or closing a campaign does not change any of this — accepted requests
+ * are still approved, printed, posted and delivered as normal.
+ */
+export function nextStatuses(status: SampleStatus, inCampaign = false): SampleStatus[] {
   switch (status) {
     case "new":
-      return ["approved", "rejected"]
+      return inCampaign ? ["approved", "rejected", "cancelled"] : ["approved", "rejected"]
     case "approved":
-      return ["dispatched", "rejected"]
+      return inCampaign ? ["dispatched", "rejected", "cancelled"] : ["dispatched", "rejected"]
     case "dispatched":
+      return ["delivered"]
+    case "delivered":
       return []
     case "rejected":
-      return ["approved"]
+      return inCampaign ? [] : ["approved"]
+    case "cancelled":
+      return []
   }
 }
 
@@ -85,6 +108,12 @@ export interface SampleRequestRow {
   createdAt: string
   /** Whether this number has ordered from us before — worth knowing before posting a freebie. */
   hasOrdered: boolean
+  campaignId: string | null
+  campaignName: string | null
+  deliveredAt: string | null
+  cancelledAt: string | null
+  /** When a declined or cancelled campaign request gave its slot back (at most once). */
+  releasedAt: string | null
 }
 
 /**
@@ -139,12 +168,18 @@ export async function listSampleRequests(limit = 200): Promise<SampleRequestRow[
             s.dispatched_at,
             s.courier_ref,
             s.created_at,
+            s.campaign_id,
+            sc.name AS campaign_name,
+            s.delivered_at,
+            s.cancelled_at,
+            s.released_at,
             EXISTS (
               SELECT 1 FROM customer c
                WHERE c.phone IS NOT NULL
                  AND right(regexp_replace(c.phone, '\\D', '', 'g'), 10) = s.phone
             ) AS has_ordered
        FROM support.sample_requests s
+       LEFT JOIN support.sample_campaigns sc ON sc.id = s.campaign_id
       WHERE s.brand = 'pranajiva'
       ORDER BY s.created_at DESC
       LIMIT $1`,
@@ -174,6 +209,11 @@ export async function listSampleRequests(limit = 200): Promise<SampleRequestRow[
     courierRef: r.courier_ref,
     createdAt: new Date(r.created_at).toISOString(),
     hasOrdered: Boolean(r.has_ordered),
+    campaignId: r.campaign_id ? String(r.campaign_id) : null,
+    campaignName: r.campaign_name ?? null,
+    deliveredAt: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
+    cancelledAt: r.cancelled_at ? new Date(r.cancelled_at).toISOString() : null,
+    releasedAt: r.released_at ? new Date(r.released_at).toISOString() : null,
   }))
 }
 
@@ -197,25 +237,46 @@ export async function listSampleRequests(limit = 200): Promise<SampleRequestRow[
  * anybody pressed "Mark posted". It was caught by executing the statement against the real schema
  * inside a rolled-back transaction, which is the only thing that does catch this class of bug.
  */
+/** The columns setSampleStatus needs to decide whether a move is allowed. */
+export async function getSampleState(id: string): Promise<{ status: SampleStatus; inCampaign: boolean } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null
+  const { rows } = await getDbPool().query(
+    `SELECT status, campaign_id FROM support.sample_requests WHERE id = $1::uuid AND brand = 'pranajiva'`,
+    [id]
+  )
+  return rows[0] ? { status: rows[0].status as SampleStatus, inCampaign: Boolean(rows[0].campaign_id) } : null
+}
+
+/**
+ * The move, guarded on the status the operator saw ($5) so two people pressing at once cannot both
+ * act. Each date is stamped once (COALESCE) and never rewritten by a later correction. A campaign
+ * request that is declined or cancelled releases its slot: released_at is set once and only once.
+ */
+export const SET_SAMPLE_STATUS_SQL = `
+  UPDATE support.sample_requests
+     SET status         = $2::text,
+         handled_by     = $3,
+         handled_at     = NOW(),
+         note           = COALESCE(NULLIF($4, ''), note),
+         dispatched_at  = CASE WHEN $2::text = 'dispatched' THEN COALESCE(dispatched_at, NOW()) ELSE dispatched_at END,
+         delivered_at   = CASE WHEN $2::text = 'delivered'  THEN COALESCE(delivered_at, NOW())  ELSE delivered_at END,
+         cancelled_at   = CASE WHEN $2::text = 'cancelled'  THEN COALESCE(cancelled_at, NOW())  ELSE cancelled_at END,
+         released_at    = CASE WHEN campaign_id IS NOT NULL AND $2::text IN ('rejected', 'cancelled')
+                               THEN COALESCE(released_at, NOW()) ELSE released_at END,
+         release_reason = CASE WHEN campaign_id IS NOT NULL AND $2::text IN ('rejected', 'cancelled') AND released_at IS NULL
+                               THEN $2::text ELSE release_reason END
+   WHERE id = $1::uuid AND status = $5::text`
+
+/** Move one request, recording who did it. False when it had already moved on (nothing written). */
 export async function setSampleStatus(
   id: string,
   status: SampleStatus,
   opsUserId: string,
-  note?: string
-): Promise<void> {
-  await getDbPool().query(
-    `UPDATE support.sample_requests
-        SET status        = $2::text,
-            handled_by    = $3,
-            handled_at    = NOW(),
-            note          = COALESCE(NULLIF($4, ''), note),
-            dispatched_at = CASE
-                              WHEN $2::text = 'dispatched' THEN COALESCE(dispatched_at, NOW())
-                              ELSE dispatched_at
-                            END
-      WHERE id = $1`,
-    [id, status, opsUserId, note ?? ""]
-  )
+  note: string | undefined,
+  from: SampleStatus
+): Promise<boolean> {
+  const { rowCount } = await getDbPool().query(SET_SAMPLE_STATUS_SQL, [id, status, opsUserId, note ?? "", from])
+  return Boolean(rowCount)
 }
 
 /** One address block, as a courier label would read it. */

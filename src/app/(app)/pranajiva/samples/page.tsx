@@ -60,20 +60,28 @@ export default async function PranajivaSamplesPage() {
 
   const isNew = requests.filter((r) => r.status === "new")
   const toPost = requests.filter((r) => r.status === "approved")
-  const done = requests.filter((r) => r.status === "dispatched" || r.status === "rejected")
+  /* Posted campaign samples still need "Delivered" — conversion is counted from that date. */
+  const inPost = requests.filter((r) => r.status === "dispatched" && r.campaignId)
+  const done = requests.filter(
+    (r) => (r.status === "dispatched" && !r.campaignId) || ["delivered", "rejected", "cancelled"].includes(r.status)
+  )
 
   return (
     <div>
       <SectionHeader
         title="Free samples"
-        description="Free samples have ended. New requests are refused by the backend; the requests already received stay here as history."
+        description="Requests from pranajiva.in/sample. New requests come only through a sample campaign; the six earlier requests stay here as history, outside every campaign's totals."
       />
 
       <div className="mx-6 mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-        <p className="font-semibold text-slate-800">Discontinued</p>
+        <p className="font-semibold text-slate-800">Controlled by campaigns</p>
         <p className="mt-1">
-          pranajiva.in no longer offers free samples, and /sample is now a guide to choosing a first product. Nothing here
-          is deleted. Requests not yet posted are yours to decide: approve and post them, or decline them.
+          The site offers samples only while a campaign is active and has room — set that up under{" "}
+          <Link href="/pranajiva/sample-campaigns" className="font-semibold underline">
+            Sample campaigns
+          </Link>
+          . Pausing a campaign stops new requests at once; requests already accepted are still approved, printed, posted
+          and delivered here as normal. Declining or cancelling a campaign request gives its slot back, once.
         </p>
       </div>
 
@@ -90,7 +98,7 @@ export default async function PranajivaSamplesPage() {
           hint={isNew.length ? "Not looked at yet" : "All triaged"}
           tone={isNew.length ? "default" : "muted"}
         />
-        <StatCard label="Posted or declined" value={done.length} tone="muted" />
+        <StatCard label="Done" value={done.length} hint="Delivered, declined or cancelled" tone="muted" />
       </div>
 
       <div className="space-y-8 px-6 pb-10">
@@ -100,12 +108,17 @@ export default async function PranajivaSamplesPage() {
           rows={toPost}
         />
         <Group
+          title="Posted — mark delivered"
+          blurb="Campaign samples in the post. Mark each delivered when it arrives; the conversion window starts then."
+          rows={inPost}
+        />
+        <Group
           title="New"
           blurb="Not triaged. Check the address looks real and whether they have ordered before, then approve or decline."
           rows={isNew}
         />
         <Group
-          title="Posted and declined"
+          title="Delivered, declined and cancelled"
           blurb="The record. Nothing here needs doing."
           rows={done}
           quiet
@@ -155,7 +168,7 @@ function Group({
 
 function Row({ row, quiet }: { row: SampleRequestRow; quiet: boolean }) {
   const status = SAMPLE_STATUS[row.status]
-  const moves = quiet ? [] : nextStatuses(row.status)
+  const moves = quiet ? [] : nextStatuses(row.status, Boolean(row.campaignId))
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -166,6 +179,15 @@ function Row({ row, quiet }: { row: SampleRequestRow; quiet: boolean }) {
               {status.label}
             </span>
             <span className="text-sm font-semibold text-slate-900">{row.productHandle}</span>
+            {row.campaignName ? (
+              <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                {row.campaignName}
+              </span>
+            ) : (
+              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+                before campaigns
+              </span>
+            )}
             {/* Whether they have bought before changes what you do with a freebie, so it is on
                 the row rather than a click away. */}
             {row.hasOrdered ? (
@@ -190,10 +212,19 @@ function Row({ row, quiet }: { row: SampleRequestRow; quiet: boolean }) {
           </address>
 
           <p className="mt-2 text-xs text-slate-500">
-            {row.email}
-            {" · "}
-            {ist(row.createdAt, "long")}
+            {row.email ? `${row.email} · ` : ""}
+            requested {ist(row.createdAt, "long")}
+            {row.dispatchedAt ? ` · posted ${ist(row.dispatchedAt, "long")}` : ""}
+            {row.deliveredAt ? ` · delivered ${ist(row.deliveredAt, "long")}` : ""}
+            {row.cancelledAt ? ` · cancelled ${ist(row.cancelledAt, "long")}` : ""}
           </p>
+          {row.campaignId && (row.status === "rejected" || row.status === "cancelled") && (
+            <p className="mt-1 text-xs font-medium text-violet-700">
+              {row.releasedAt
+                ? `Slot released back to the campaign ${ist(row.releasedAt, "long")}.`
+                : "Slot not released."}
+            </p>
+          )}
 
           {row.reason && (
             <p className="mt-2 max-w-2xl border-l-2 border-slate-200 pl-3 text-xs italic leading-relaxed text-slate-600">
@@ -229,9 +260,13 @@ function Row({ row, quiet }: { row: SampleRequestRow; quiet: boolean }) {
                     ? "Approve"
                     : next === "dispatched"
                       ? "Mark posted"
-                      : "Decline"
+                      : next === "delivered"
+                        ? "Mark delivered"
+                        : next === "cancelled"
+                          ? "Cancel"
+                          : "Decline"
                 }
-                tone={next === "rejected" ? "danger" : next === "approved" ? "primary" : "primary"}
+                tone={next === "rejected" || next === "cancelled" ? "danger" : next === "approved" ? "primary" : "primary"}
               />
             ))}
           </div>

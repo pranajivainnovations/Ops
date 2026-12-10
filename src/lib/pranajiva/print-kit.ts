@@ -109,6 +109,11 @@ export interface KitRecord {
   dueInPaise: number
   /** Set when there is nothing to pack (cancelled order, sample not approved). */
   blocked: string | null
+  /**
+   * Campaign samples only: where to buy the full size. The link carries the campaign's reference
+   * and nothing about the person, so a scan can be attributed to the campaign but never to them.
+   */
+  fullSize?: { url: string; productName: string; campaignRef: string } | null
 }
 
 export interface KitPayment {
@@ -231,12 +236,35 @@ export function joinNames(names: string[]): string {
   return `${u.slice(0, -1).join(", ")} and ${u[u.length - 1]}`
 }
 
+/**
+ * A first name fit to print in a greeting, or "" when there is none.
+ *
+ * Names on older records can be a mobile number (the old sign-up flow stored the phone in the name)
+ * or a placeholder. A greeting must never print a phone number, and "Thank you, there" reads as a
+ * bug, so anything that is not a plausible name gives "" and the greeting falls back to plain
+ * "Thank you" (see personalise).
+ */
 export function firstName(full: string): string {
-  return full.trim().split(/\s+/)[0] || "there"
+  const first = (full ?? "").trim().split(/\s+/)[0] ?? ""
+  if (!first || /\d/.test(first)) return ""
+  if (!/^\p{L}[\p{L}\p{M}.'’-]*$/u.test(first)) return ""
+  if (/^(customer|guest|user|test|na|n\/a|none|null|undefined|there)$/i.test(first)) return ""
+  return first
 }
 
+/**
+ * Fills the known fields. An empty {first_name} takes its leading comma with it, so
+ * "Thank you, {first_name}" becomes "Thank you" and "Hi {first_name}, here is…" becomes "Hi, here is…".
+ */
 export function personalise(text: string, values: Record<FieldName, string>): string {
-  return text.replace(/\{\s*(first_name|order_ref|product_name)\s*\}/g, (_, k: FieldName) => values[k])
+  let out = text
+  if (!values.first_name) {
+    out = out
+      .replace(/[ \t]*,?[ \t]*\{\s*first_name\s*\}/g, "")
+      .replace(/[ \t]+([,.!?;:])/g, "$1")
+      .replace(/^([ \t]*),[ \t]*/gm, "$1")
+  }
+  return out.replace(/\{\s*(first_name|order_ref|product_name)\s*\}/g, (_, k: FieldName) => values[k])
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   buildKit,
   EMPTY_SETTINGS,
   outstandingPaise,
+  firstName,
   personalise,
   selectInserts,
   unknownFields,
@@ -158,4 +159,42 @@ test("blocked record prints no inserts", () => {
 test("fields: unknown ones are reported, known ones filled", () => {
   assert.deepEqual(unknownFields("Hi {first_name}, {name} {order_ref} {x}"), ["name", "x"])
   assert.equal(personalise("{ first_name }/{order_ref}", { first_name: "A", order_ref: "#1", product_name: "P" }), "A/#1")
+})
+
+test("greeting: no usable first name gives plain \"Thank you\" and never prints a phone number", () => {
+  assert.equal(firstName("Asha Example"), "Asha")
+  for (const bad of ["", "   ", "9876543210", "+91 98765 43210", "Customer", "there", "test user"]) {
+    assert.equal(firstName(bad), "", `"${bad}" is not a first name`)
+  }
+  const v = (first_name: string) => ({ first_name, order_ref: "S-1A2B3C4D", product_name: "Herbal Body Ubtan" })
+  assert.equal(personalise("Thank you, {first_name}", v("")), "Thank you")
+  assert.equal(personalise("Thank you, {first_name}!", v("")), "Thank you!")
+  assert.equal(personalise("Hi {first_name}, here is {product_name}", v("")), "Hi, here is Herbal Body Ubtan")
+  assert.equal(personalise("Thank you, {first_name}", v("Asha")), "Thank you, Asha")
+
+  const phoneNamed = order({ recipient: { ...recipient, name: "9876543210" }, dueInPaise: 0 })
+  const kit = buildKit(phoneNamed, SETTINGS, [ins({ id: "ty", kind: "thank_you", title: "Thank you, {first_name}", body: "{first_name}, enjoy {product_name}." })], NOW)
+  assert.equal(kit.inserts[0].title, "Thank you")
+  assert.ok(!kit.inserts.some((p) => /\d{10}/.test(p.title + p.body)), "no phone number in any insert")
+})
+
+test("₹0 campaign sample: no payment block; full-size link carries only the campaign reference", () => {
+  const sample = order({
+    kind: "sample",
+    ref: "S-1A2B3C4D",
+    refLabel: "Sample S-1A2B3C4D",
+    dueInPaise: 0,
+    items: [{ title: "Herbal Body Ubtan — free sample", qty: 1, handle: "herbal-body-ubtan", productTitle: "Herbal Body Ubtan" }],
+    fullSize: {
+      url: "https://pranajiva.in/shop/herbal-body-ubtan?utm_source=sample&utm_medium=print_kit&utm_campaign=pilot",
+      productName: "Herbal Body Ubtan",
+      campaignRef: "pilot",
+    },
+  })
+  const kit = buildKit(sample, SETTINGS, [ins({ id: "ty", kind: "thank_you", title: "Thank you, {first_name}", audience: "all" })], NOW)
+  assert.equal(kit.payment, null)
+  assert.equal(kit.inserts.length, 1)
+  const url = new URL(sample.fullSize!.url)
+  assert.deepEqual([...url.searchParams.keys()].sort(), ["utm_campaign", "utm_medium", "utm_source"])
+  assert.ok(!/asha|example|9000000002|1A2B3C4D/i.test(sample.fullSize!.url))
 })

@@ -173,7 +173,8 @@ const BRANDS: Brand[] = [
           /* Beside orders because it is the same job — an address, and something to put in an
              envelope. It is also the only inbox these requests have: nothing in this stack can
              email anyone when one arrives. */
-          { href: "/pranajiva/samples", label: "Free samples (ended)", icon: "tag" },
+          { href: "/pranajiva/samples", label: "Free samples", icon: "tag" },
+          { href: "/pranajiva/sample-campaigns", label: "Sample campaigns", icon: "tag" },
           /* Return address, UPI payee and inserts for the printed dispatch kit. */
           { href: "/pranajiva/print-kit", label: "Print kit", icon: "printer" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */

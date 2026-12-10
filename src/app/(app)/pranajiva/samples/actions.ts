@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { getCurrentSession } from "@/lib/auth"
-import { setSampleStatus, type SampleStatus } from "@/lib/pranajiva/sample-requests"
+import { getSampleState, nextStatuses, setSampleStatus, type SampleStatus } from "@/lib/pranajiva/sample-requests"
 
 /**
  * Moving a sample request.
@@ -25,13 +25,15 @@ export interface SampleMoveResult {
   ok?: string
 }
 
-const VALID: SampleStatus[] = ["new", "approved", "dispatched", "rejected"]
+const VALID: SampleStatus[] = ["new", "approved", "dispatched", "delivered", "rejected", "cancelled"]
 
 const SAID: Record<SampleStatus, string> = {
   new: "put back in the queue",
   approved: "marked for the next batch",
   dispatched: "marked as posted",
+  delivered: "marked as delivered",
   rejected: "declined",
+  cancelled: "cancelled",
 }
 
 export async function moveSampleRequest(
@@ -49,17 +51,25 @@ export async function moveSampleRequest(
 
   /* Declining somebody's free sample without saying why leaves the next person to open the row
      with no idea what happened, and no way to answer them if they ask. */
-  if (status === "rejected" && !note?.trim()) {
+  if ((status === "rejected" || status === "cancelled") && !note?.trim()) {
     return { error: "Add a short note saying why, so this is answerable later." }
   }
 
   try {
-    await setSampleStatus(id, status, session.userId, note)
+    const current = await getSampleState(id)
+    if (!current) return { error: "That request no longer exists." }
+    /* The allowed moves are checked here, on the server, not only by which buttons were drawn. */
+    if (!nextStatuses(current.status, current.inCampaign).includes(status)) {
+      return { error: "That move is not allowed from where this request is now. Refresh the page." }
+    }
+    const moved = await setSampleStatus(id, status, session.userId, note, current.status)
+    if (!moved) return { error: "Someone else moved this request just now. Refresh the page." }
   } catch (error) {
     console.error("[pranajiva/samples] could not move request:", error)
     return { error: "That did not save. Try again, and tell someone if it keeps happening." }
   }
 
   revalidatePath("/pranajiva/samples")
+  revalidatePath("/pranajiva/sample-campaigns")
   return { ok: `Request ${SAID[status]}.` }
 }

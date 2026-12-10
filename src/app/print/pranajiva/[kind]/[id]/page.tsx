@@ -40,10 +40,15 @@ export default async function PrintKitPage({ params }: { params: Promise<{ kind:
     ? await QRCode.toString(kit.payment.uri, { type: "svg", errorCorrectionLevel: "M", margin: 0 })
     : null
 
+  const fullSizeQrSvg = record.fullSize
+    ? await QRCode.toString(record.fullSize.url, { type: "svg", errorCorrectionLevel: "M", margin: 0 })
+    : null
+
   return (
     <KitView
       kit={kit}
       qrSvg={qrSvg}
+      fullSizeQrSvg={fullSizeQrSvg}
       backHref={kind === "order" ? `/pranajiva/orders/${id}` : "/pranajiva/samples"}
     />
   )

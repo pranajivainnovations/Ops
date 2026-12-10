@@ -8,7 +8,17 @@ import { INSERT_KINDS, mobile10, type Kit } from "@/lib/pranajiva/print-kit"
  *
  * Pure: takes a built kit and an already-rendered QR, touches no database.
  */
-export default function KitView({ kit, qrSvg, backHref }: { kit: Kit; qrSvg: string | null; backHref: string }) {
+export default function KitView({
+  kit,
+  qrSvg,
+  fullSizeQrSvg = null,
+  backHref,
+}: {
+  kit: Kit
+  qrSvg: string | null
+  fullSizeQrSvg?: string | null
+  backHref: string
+}) {
   const { record, settings, payment } = kit
   const r = record.recipient
   const phone10 = mobile10(r.phone)
@@ -98,7 +108,8 @@ export default function KitView({ kit, qrSvg, backHref }: { kit: Kit; qrSvg: str
                   {record.refLabel} · {record.dateLabel}
                 </span>
               </div>
-              <p className="pk-for">Packed for {r.name || "you"}</p>
+              {/* A name that is really a phone number (older sign-ups) must not print as a greeting. */}
+              <p className="pk-for">Packed for {r.name.trim() && !/\d/.test(r.name) ? r.name : "you"}</p>
               <table className="pk-items">
                 <thead>
                   <tr>
@@ -140,6 +151,19 @@ export default function KitView({ kit, qrSvg, backHref }: { kit: Kit; qrSvg: str
                         ? `Scan with any UPI app. ${payment.amountLabel} fills in automatically.`
                         : "The PranaJiva team will share how to pay."}
                     </small>
+                  </div>
+                </div>
+              )}
+
+              {record.fullSize && (
+                <div className="pk-pay pk-fullsize">
+                  {fullSizeQrSvg && <div className="pk-qr" dangerouslySetInnerHTML={{ __html: fullSizeQrSvg }} />}
+                  <div className="pk-pay-text">
+                    <span>Liked your sample?</span>
+                    <span>
+                      Get the full size of <b>{record.fullSize.productName}</b>
+                    </span>
+                    <small>{record.fullSize.url.replace(/^https:\/\//, "")}</small>
                   </div>
                 </div>
               )}
