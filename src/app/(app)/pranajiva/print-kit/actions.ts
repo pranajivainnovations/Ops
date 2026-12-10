@@ -48,12 +48,12 @@ export async function saveKitSettings(input: KitSettings): Promise<KitResult> {
   if (!(await printKitReady())) return { error: NOT_READY }
 
   const s = Object.fromEntries(
-    Object.entries(input).map(([k, v]) => [k, String(v ?? "").trim().slice(0, 200)])
+    Object.entries(input).map(([k, v]) => [k, String(v ?? "").trim().slice(0, k === "upiVpa" ? 400 : 200)])
   ) as unknown as KitSettings
 
   if (s.returnPincode && !/^[1-9]\d{5}$/.test(s.returnPincode)) return { error: "Return pincode must be 6 digits." }
   if (s.returnPhone && !mobile10(s.returnPhone)) return { error: "Return phone must be a 10-digit mobile number." }
-  if (s.upiVpa && !validVpa(s.upiVpa)) return { error: "That is not a UPI ID. It looks like name@bank." }
+  if (s.upiVpa && !validVpa(s.upiVpa)) return { error: "That is not a UPI ID. It looks like name@bank, or a upi://pay link read from your payment QR." }
   if (s.upiVpa && !s.upiPayeeName) return { error: "Add the payee name shown to customers, as registered with the UPI ID." }
 
   await getDbPool().query(

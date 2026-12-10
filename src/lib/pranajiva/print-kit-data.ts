@@ -3,7 +3,9 @@ import { ist } from "@/lib/ist"
 import { getOrder } from "@/lib/pranajiva/orders"
 
 import {
+  buildGuides,
   EMPTY_SETTINGS,
+  type CatalogueProduct,
   outstandingPaise,
   type InsertAudience,
   type InsertKind,
@@ -97,6 +99,17 @@ export const VARIANT_PRODUCTS_SQL = `
     FROM product_variant v JOIN product p ON p.id = v.product_id
    WHERE v.id = ANY($1::text[])`
 
+/** The PranaJiva catalogue, for guide cards: a product's own directions, cautions and storage. */
+export const CATALOGUE_SQL = `
+  SELECT p.handle, p.title, p.metadata
+    FROM product p
+   WHERE p.deleted_at IS NULL AND p.metadata->>'brand' = 'pranajiva'`
+
+async function catalogue(): Promise<CatalogueProduct[]> {
+  const { rows } = await getDbPool().query(CATALOGUE_SQL)
+  return rows.map((r) => ({ handle: r.handle, title: r.title, metadata: r.metadata ?? null }))
+}
+
 export async function getKitSettings(): Promise<(KitSettings & { updatedBy: string | null; updatedAt: string | null }) | null> {
   if (!(await printKitReady())) return null
   const { rows } = await getDbPool().query(SETTINGS_SQL)
@@ -151,6 +164,8 @@ export async function orderKitRecord(id: string): Promise<KitRecord | null> {
     return { title: r.title, qty: Number(r.qty), handle: p?.handle ?? null, productTitle: p?.title ?? null }
   })
 
+  const { guides, gaps } = buildGuides(items, await catalogue(), "order")
+
   const a = order.address ?? {}
   const ref = `#${order.displayId}`
   return {
@@ -169,6 +184,8 @@ export async function orderKitRecord(id: string): Promise<KitRecord | null> {
       phone: a.phone ?? "",
     },
     items,
+    guides,
+    guideGaps: gaps,
     dueInPaise: outstandingPaise(order),
     blocked: order.status === "cancelled" ? "This order is cancelled. There is nothing to pack." : null,
   }
@@ -196,6 +213,7 @@ export async function sampleKitRecord(id: string): Promise<KitRecord | null> {
   if (!s) return null
 
   const ref = `S-${s.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`
+  const { guides, gaps } = buildGuides([{ handle: s.product_handle }], await catalogue(), "sample", s.campaign_ref ?? undefined)
   return {
     kind: "sample",
     ref,
@@ -219,6 +237,8 @@ export async function sampleKitRecord(id: string): Promise<KitRecord | null> {
         productTitle: s.product_title ? plainName(s.product_title) : null,
       },
     ],
+    guides,
+    guideGaps: gaps,
     dueInPaise: 0,
     fullSize: s.campaign_ref ? sampleFullSize(s.product_handle, s.product_title, s.campaign_ref) : null,
     blocked:

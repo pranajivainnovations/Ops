@@ -13,6 +13,7 @@ import {
   unknownFields,
   upiUri,
   validVpa,
+  buildGuides,
   type KitInsert,
   type KitRecord,
   type KitSettings,
@@ -87,6 +88,19 @@ test("UPI link carries payee, exact INR amount and the reference", () => {
   assert.equal(q.get("am"), "598.00")
   assert.equal(q.get("cu"), "INR")
   assert.equal(q.get("tn"), "PranaJiva Order #2001")
+})
+
+test("Provider QR link: keeps merchant code and QR ref, sets exact amount and order note", () => {
+  const link = "upi://pay?cu=INR&mc=5977&mode=19&pa=shop123.rzp@rxairtel&tn=Payment%20To%20Shop&tr=REF123"
+  assert.ok(validVpa(link))
+  const q = new URLSearchParams(upiUri(link, "Shop Pvt Ltd", 59800, "Order #2001").split("?")[1])
+  assert.equal(q.get("pa"), "shop123.rzp@rxairtel")
+  assert.equal(q.get("mc"), "5977")
+  assert.equal(q.get("tr"), "REF123")
+  assert.equal(q.get("am"), "598.00")
+  assert.equal(q.get("tn"), "PranaJiva Order #2001")
+  assert.equal(q.getAll("cu").length, 1)
+  assert.equal(buildKit(order(), { ...SETTINGS, upiVpa: link }, [], NOW).payment?.vpa, "shop123.rzp@rxairtel")
 })
 
 test("VPA validation", () => {
@@ -197,4 +211,34 @@ test("₹0 campaign sample: no payment block; full-size link carries only the ca
   const url = new URL(sample.fullSize!.url)
   assert.deepEqual([...url.searchParams.keys()].sort(), ["utm_campaign", "utm_medium", "utm_source"])
   assert.ok(!/asha|example|9000000002|1A2B3C4D/i.test(sample.fullSize!.url))
+})
+
+test("Guide cards: own product, hamper contents matched by name, gaps flagged, no personal data in link", () => {
+  const cat = [
+    { handle: "herbal-body-ubtan", title: "PranaJiva Herbal Body Ubtan", metadata: { brand: "pranajiva",
+      directions: "Take some powder in a bowl. Add rose water to make a smooth paste. Rinse thoroughly with water.",
+      safety: "For external use only.", patch_test: "Patch test before first use.", storage: "Keep dry.",
+      ritual_usage: { frequency: "2-3 times per week", time: "before bathing" } } },
+    { handle: "neem-powder", title: "PranaJiva Neem Powder", metadata: { brand: "pranajiva" } },
+    { handle: "gift-hamper-x", title: "PranaJiva Gift Hamper X", metadata: { brand: "pranajiva",
+      contents: ["Herbal Body Ubtan — 100 g glass jar", "Wooden Comb — one"] } },
+  ]
+  const own = buildGuides([{ handle: "herbal-body-ubtan" }, { handle: "herbal-body-ubtan" }], cat, "order")
+  assert.equal(own.guides.length, 1)
+  const g = own.guides[0]
+  assert.equal(g.name, "Herbal Body Ubtan")
+  assert.equal(g.steps.length, 3)
+  assert.equal(g.when, "2-3 times per week · before bathing")
+  assert.deepEqual(g.cautions, ["Patch test before first use.", "For external use only."])
+  assert.equal(g.url, "https://pranajiva.in/shop/herbal-body-ubtan?utm_source=print_kit&utm_medium=product_guide&utm_campaign=order")
+
+  const hamper = buildGuides([{ handle: "gift-hamper-x" }], cat, "order")
+  assert.equal(hamper.guides.length, 1)
+  assert.equal(hamper.guides[0].insideOf, "Gift Hamper X")
+  assert.deepEqual(hamper.gaps, [])
+
+  const gap = buildGuides([{ handle: "neem-powder" }, { handle: null }], cat, "order")
+  assert.equal(gap.guides.length, 0)
+  assert.deepEqual(gap.gaps, ["Neem Powder"])
+  assert.ok(buildKit({ ...order(), guideGaps: gap.gaps }, SETTINGS, [], NOW).problems.some((p) => p.includes("Neem Powder")))
 })

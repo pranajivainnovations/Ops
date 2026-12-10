@@ -63,7 +63,7 @@ export function SettingsForm({ initial, disabled }: { initial: KitSettings; disa
       </fieldset>
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-xs font-semibold text-slate-800">UPI payee (for Scan & Pay QR codes)</legend>
-        {field("upiVpa", "UPI ID", "name@bank")}
+        {field("upiVpa", "UPI ID, or the upi:// link from your Razorpay QR", "name@bank or upi://pay?…")}
         {field("upiPayeeName", "Payee name, as registered with the UPI ID")}
       </fieldset>
       <div className="flex items-center gap-3">

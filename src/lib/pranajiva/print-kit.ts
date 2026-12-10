@@ -114,6 +114,112 @@ export interface KitRecord {
    * and nothing about the person, so a scan can be attributed to the campaign but never to them.
    */
   fullSize?: { url: string; productName: string; campaignRef: string } | null
+  /** One "how to use" card per product in the parcel, hamper contents included. */
+  guides?: ProductGuide[]
+  /** Products in the parcel whose catalogue entry has no directions — flagged, never printed. */
+  guideGaps?: string[]
+}
+
+/** A product's own catalogue facts, as the storefront's product page shows them. */
+export interface ProductGuide {
+  handle: string
+  name: string
+  /** Set when the product came inside a hamper: "Inside your Tulsi Utsav hamper". */
+  insideOf: string | null
+  steps: string[]
+  /** "2-3 times per week · before bathing" */
+  when: string
+  cautions: string[]
+  storage: string
+  /** Product page, tagged with the kit kind only — nothing about the customer or order. */
+  url: string
+}
+
+/** A catalogue product, as the kit reads it. */
+export interface CatalogueProduct {
+  handle: string
+  title: string
+  metadata: Record<string, unknown> | null
+}
+
+const txt = (v: unknown) => (typeof v === "string" ? v.trim() : "")
+
+/**
+ * Directions are stored as one paragraph; the sentences are the steps. Same rule as the storefront's
+ * ProductDetails (a separate app, so the few lines are repeated rather than shared).
+ */
+export function guideSteps(v: unknown): string[] {
+  const text = txt(v)
+  if (!text) return []
+  return text
+    .split(/(?<=\.)\s+(?=[A-Z])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 12)
+}
+
+export function productPageUrl(handle: string, medium: "order" | "sample", campaign?: string): string {
+  const q = new URLSearchParams({ utm_source: "print_kit", utm_medium: "product_guide", utm_campaign: campaign || medium })
+  return `https://pranajiva.in/shop/${encodeURIComponent(handle)}?${q.toString()}`
+}
+
+const nameKey = (s: string) => s.toLowerCase().replace(/^\s*prana\s?jiva\s+/, "").replace(/[^a-z0-9]+/g, " ").trim()
+
+/**
+ * The guide cards for a parcel. A product with directions gets its own card; a hamper gets a card
+ * for every catalogue product its `contents` list names ("Herbal Body Ubtan — 100 g glass jar"
+ * matches the product titled "PranaJiva Herbal Body Ubtan"). Each product appears once, however
+ * many times it is in the parcel.
+ */
+export function buildGuides(
+  items: { handle: string | null }[],
+  catalogue: CatalogueProduct[],
+  kind: "order" | "sample",
+  campaign?: string
+): { guides: ProductGuide[]; gaps: string[] } {
+  const byHandle = new Map(catalogue.map((p) => [p.handle, p]))
+  const byName = new Map(catalogue.map((p) => [nameKey(p.title), p]))
+  const guides: ProductGuide[] = []
+  const gaps: string[] = []
+  const seen = new Set<string>()
+
+  const add = (p: CatalogueProduct, insideOf: string | null) => {
+    if (seen.has(p.handle)) return
+    seen.add(p.handle)
+    const m = p.metadata ?? {}
+    const steps = guideSteps(m.directions)
+    const name = p.title.replace(/^\s*prana\s?jiva\s+/i, "").trim() || p.title
+    if (!steps.length) {
+      gaps.push(name)
+      return
+    }
+    const ritual = (m.ritual_usage ?? {}) as Record<string, unknown>
+    guides.push({
+      handle: p.handle,
+      name,
+      insideOf,
+      steps,
+      when: [txt(ritual.frequency), txt(ritual.time)].filter(Boolean).join(" · "),
+      cautions: [txt(m.allergen), txt(m.patch_test), txt(m.safety)].filter(Boolean),
+      storage: txt(m.storage),
+      url: productPageUrl(p.handle, kind, campaign),
+    })
+  }
+
+  for (const it of items) {
+    const p = it.handle ? byHandle.get(it.handle) : undefined
+    if (!p) continue
+    const contents = Array.isArray(p.metadata?.contents) ? (p.metadata!.contents as unknown[]) : null
+    if (contents && !txt(p.metadata?.directions)) {
+      const hamper = p.title.replace(/^\s*prana\s?jiva\s+/i, "").trim()
+      for (const line of contents) {
+        const inner = byName.get(nameKey(txt(line).split(/\s+[—–-]\s+/)[0] ?? ""))
+        if (inner && inner.handle !== p.handle) add(inner, hamper)
+      }
+      continue
+    }
+    add(p, null)
+  }
+  return { guides, gaps }
 }
 
 export interface KitPayment {
@@ -161,25 +267,46 @@ export function outstandingPaise(o: { status: string; paymentStatus: string; pay
 export const inr = (paise: number) =>
   `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
 
-/** A UPI ID as NPCI shapes them: handle@psp. */
-export function validVpa(vpa: string): boolean {
-  return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(vpa.trim())
+/**
+ * The UPI setting is either a plain UPI ID (name@bank) or the full `upi://pay?…` link read from a
+ * payment provider's static QR (Razorpay's, for instance). The link form matters for merchant IDs:
+ * it carries the merchant code (`mc`) and the provider's QR reference (`tr`) that route the money
+ * to the right QR and stop payment apps treating the payee as an unverified person.
+ */
+export function parseUpiSetting(value: string): { vpa: string; extras: [string, string][] } {
+  const v = (value || "").trim()
+  if (!/^upi:\/\/pay\?/i.test(v)) return { vpa: v, extras: [] }
+  const q = new URLSearchParams(v.slice(v.indexOf("?") + 1))
+  const extras: [string, string][] = []
+  /* Everything the provider set, except what each kit fills in for itself. */
+  for (const [k, val] of q) if (!["pa", "pn", "am", "cu", "tn"].includes(k)) extras.push([k, val])
+  return { vpa: q.get("pa") ?? "", extras }
+}
+
+/** A UPI ID as NPCI shapes them: handle@psp — or a upi:// link whose payee is one. */
+export function validVpa(value: string): boolean {
+  const { vpa } = parseUpiSetting(value)
+  return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(vpa)
 }
 
 /**
  * The deep link the QR encodes. A payment app opens with the payee, the exact amount (two decimals,
- * INR) and the note prefilled. `tn` carries the reference so the receipt shows which order it was;
- * `tr` is left out because many personal UPI IDs reject merchant transaction refs.
+ * INR) and the note prefilled. `tn` carries the reference so the receipt shows which order it was.
+ * For a plain UPI ID `tr` is left out, because many personal UPI IDs reject merchant transaction
+ * refs; when the setting is a provider's link, its own `tr`/`mc` are kept exactly as issued.
  */
-export function upiUri(vpa: string, payeeName: string, paise: number, refLabel: string): string {
-  const q = [
-    ["pa", vpa.trim()],
+export function upiUri(setting: string, payeeName: string, paise: number, refLabel: string): string {
+  const { vpa, extras } = parseUpiSetting(setting)
+  const q: [string, string][] = [
+    ["pa", vpa],
     ["pn", payeeName.trim()],
+    ...extras,
     ["am", (paise / 100).toFixed(2)],
     ["cu", "INR"],
     ["tn", `PranaJiva ${refLabel}`.slice(0, 80)],
   ]
-  return "upi://pay?" + q.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")
+  /* "@" left readable: some older UPI apps do not decode %40 in the payee address. */
+  return "upi://pay?" + q.map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%40/g, "@")}`).join("&")
 }
 
 // ── Addresses ─────────────────────────────────────────────────────────────────────────────────
@@ -320,6 +447,10 @@ export function buildKit(record: KitRecord, settings: KitSettings, inserts: KitI
   if (ret.length === 6) problems.push("Return address is not set in OPS (Print kit settings). The label will print without one.")
   else if (ret.length) problems.push(`Return address is incomplete: ${ret.join(", ")} missing.`)
 
+  for (const g of record.guideGaps ?? []) {
+    problems.push(`${g} has no “how to use” directions in the catalogue, so it gets no guide card.`)
+  }
+
   let payment: KitPayment | null = null
   if (record.dueInPaise > 0) {
     const payeeOk = validVpa(settings.upiVpa) && settings.upiPayeeName.trim().length > 0
@@ -328,7 +459,7 @@ export function buildKit(record: KitRecord, settings: KitSettings, inserts: KitI
         !settings.upiVpa.trim()
           ? "UPI payee is not set in OPS (Print kit settings). The payment block will print without a QR."
           : !validVpa(settings.upiVpa)
-            ? `UPI ID “${settings.upiVpa}” is not a valid UPI ID. The payment block will print without a QR.`
+            ? `UPI ID “${parseUpiSetting(settings.upiVpa).vpa || settings.upiVpa}” is not a valid UPI ID. The payment block will print without a QR.`
             : "UPI payee name is not set. The payment block will print without a QR."
       )
     }
@@ -336,7 +467,7 @@ export function buildKit(record: KitRecord, settings: KitSettings, inserts: KitI
       amountPaise: record.dueInPaise,
       amountLabel: inr(record.dueInPaise),
       payeeName: settings.upiPayeeName.trim(),
-      vpa: settings.upiVpa.trim(),
+      vpa: parseUpiSetting(settings.upiVpa).vpa,
       uri: payeeOk ? upiUri(settings.upiVpa, settings.upiPayeeName, record.dueInPaise, record.refLabel) : null,
       refLabel: record.refLabel,
     }

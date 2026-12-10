@@ -12,11 +12,13 @@ export default function KitView({
   kit,
   qrSvg,
   fullSizeQrSvg = null,
+  guideQrSvgs = [],
   backHref,
 }: {
   kit: Kit
   qrSvg: string | null
   fullSizeQrSvg?: string | null
+  guideQrSvgs?: string[]
   backHref: string
 }) {
   const { record, settings, payment } = kit
@@ -31,8 +33,14 @@ export default function KitView({
     settings.returnPhone ? `Ph: ${settings.returnPhone}` : "",
   ].filter((l) => l.trim())
 
+  const guides = record.guides ?? []
+  /* Two cards to a sheet: a guide is half a page of text, and a hamper can hold four products. */
+  const guideSheets: number[][] = []
+  for (let i = 0; i < guides.length; i += 2) guideSheets.push(guides.length - i > 1 ? [i, i + 1] : [i])
+
   const pages = [
     `Shipping label + packing slip${payment ? ` (Scan & Pay ${payment.amountLabel})` : ""}`,
+    ...guideSheets.map((sheet) => `How to use: ${sheet.map((i) => guides[i].name).join(" + ")}`),
     ...kit.inserts.map((p) => `${p.why}: “${p.title}”`),
   ]
 
@@ -172,11 +180,55 @@ export default function KitView({
             </div>
           </section>
 
+          {guideSheets.map((sheet, s) => (
+            <section key={`g${s}`} className="pk-page pk-guides" aria-label={`Page ${s + 2}: how to use`}>
+              {sheet.map((i) => {
+                const g = guides[i]
+                return (
+                  <article key={g.handle} className="pk-guide">
+                    <header className="pk-guide-head">
+                      <div>
+                        <p className="pk-insert-brand">PranaJiva · How to use</p>
+                        <h2>{g.name}</h2>
+                        {g.insideOf && <p className="pk-guide-inside">Inside your {g.insideOf}</p>}
+                      </div>
+                      <div className="pk-guide-qr">
+                        {guideQrSvgs[i] && <div className="pk-qr" dangerouslySetInnerHTML={{ __html: guideQrSvgs[i] }} />}
+                        <small>Scan for the full guide and to order again</small>
+                      </div>
+                    </header>
+                    <ol className="pk-guide-steps">
+                      {g.steps.map((st) => (
+                        <li key={st}>{st}</li>
+                      ))}
+                    </ol>
+                    {g.when && (
+                      <p className="pk-guide-line">
+                        <b>When:</b> {g.when}
+                      </p>
+                    )}
+                    {g.cautions.length > 0 && (
+                      <div className="pk-guide-line">
+                        <b>Before you use it:</b> {g.cautions.join(" ")}
+                      </div>
+                    )}
+                    {g.storage && (
+                      <p className="pk-guide-line">
+                        <b>Storage:</b> {g.storage}
+                      </p>
+                    )}
+                    <p className="pk-guide-url">{g.url.replace(/^https:\/\//, "").replace(/\?.*$/, "")}</p>
+                  </article>
+                )
+              })}
+            </section>
+          ))}
+
           {kit.inserts.map((p, i) => (
             <section
               key={i}
               className={`pk-page pk-insert pk-insert-${p.kind}`}
-              aria-label={`Page ${i + 2}: ${INSERT_KINDS[p.kind]}`}
+              aria-label={`Page ${i + 2 + guideSheets.length}: ${INSERT_KINDS[p.kind]}`}
             >
               <p className="pk-insert-brand">PranaJiva</p>
               <h2>{p.title}</h2>
