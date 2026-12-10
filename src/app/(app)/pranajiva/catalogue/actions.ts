@@ -8,6 +8,8 @@ import { callBackend } from "@/lib/backend"
 import { getCatalogueProduct } from "@/lib/pranajiva/catalogue"
 import { FIELD_GROUPS, fromFormValue } from "@/lib/pranajiva/product-fields"
 import { uploadProductImage } from "@/lib/s3"
+import { parsePriority } from "@/lib/pranajiva/readiness"
+import { loadControls, savePriority } from "@/lib/pranajiva/readiness-data"
 
 /**
  * Every write the catalogue screen makes.
@@ -290,4 +292,79 @@ export async function archiveProduct(
   revalidatePath(BASE)
   revalidatePath(`${BASE}/${productId}`)
   return { ok: restore ? "Back on the site." : "Taken off the site." }
+}
+
+/* ── Sizes and packed weight ────────────────────────────────────────────────────────────────── */
+
+/**
+ * A new size of an existing product. It goes through the backend, which refuses a product held for
+ * measurement and creates the size through Medusa's variant service (events fire as for any size).
+ */
+export async function addSize(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireSession()
+
+  const productId = String(formData.get("productId") ?? "")
+  if (!productId) return { error: "No product was submitted." }
+
+  const { error } = await callBackend("/ops/pranajiva/products", {
+    action: "addVariant",
+    productId,
+    title: String(formData.get("title") ?? ""),
+    sku: String(formData.get("sku") ?? ""),
+    priceRupees: String(formData.get("priceRupees") ?? ""),
+    weightGrams: String(formData.get("weightGrams") ?? ""),
+    stock: String(formData.get("stock") ?? ""),
+  })
+  if (error) return { error }
+
+  revalidatePath(BASE)
+  revalidatePath(`${BASE}/${productId}`)
+  return { ok: "Size added." }
+}
+
+/** Packed (shipping) weight of one size, in grams; empty clears it. */
+export async function saveWeight(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireSession()
+
+  const productId = String(formData.get("productId") ?? "")
+  const variantId = String(formData.get("variantId") ?? "")
+  if (!variantId) return { error: "No size was submitted." }
+
+  const { error } = await callBackend("/ops/pranajiva/products", {
+    action: "setWeight",
+    variantId,
+    weightGrams: String(formData.get("weightGrams") ?? ""),
+  })
+  if (error) return { error }
+
+  revalidatePath(BASE)
+  revalidatePath(`${BASE}/${productId}`)
+  return { ok: "Packed weight saved." }
+}
+
+/* ── Priority ───────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The review priority, P1–P3. Stored in pranajiva.product_controls, never on the product, so a held
+ * product can be ranked without changing its record (or its sitemap date).
+ */
+export async function setPriority(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const session = await getCurrentSession()
+  if (!session) return { error: "Your session has expired. Sign in again." }
+
+  const productId = String(formData.get("productId") ?? "")
+  const priority = parsePriority(formData.get("priority"))
+  if (!productId) return { error: "No product was submitted." }
+  if (!priority) return { error: "Choose P1, P2 or P3." }
+  /* Only a product this screen can open: the catalogue's brand filter, read fresh. */
+  if (!(await getCatalogueProduct(productId))) return { error: "That product is not in the PranaJiva catalogue." }
+  if (!(await loadControls([productId]))) {
+    return { error: "Catalogue controls are not set up on this server yet. Apply the CatalogueControls migration first." }
+  }
+
+  const changed = await savePriority(productId, priority, session.email)
+
+  revalidatePath(BASE)
+  revalidatePath(`${BASE}/${productId}`)
+  return { ok: changed ? `Priority set to ${priority}.` : `Already ${priority}.` }
 }

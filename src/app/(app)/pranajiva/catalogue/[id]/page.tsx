@@ -5,8 +5,12 @@ import {
   getCatalogueProduct,
   listBrandCollections,
 } from "@/lib/pranajiva/catalogue"
+import { assessReadiness, DEFAULT_PRIORITY } from "@/lib/pranajiva/readiness"
+import { loadControls, loadFeedEvidence } from "@/lib/pranajiva/readiness-data"
 import { SectionHeader } from "../../_components/section"
+import { PriorityPanel, SizesPanel } from "./growth-panels"
 import ProductForm from "./product-form"
+import ReadinessPanel from "./readiness-panel"
 import { ArchivePanel, ImagesPanel, PricePanel } from "./side-panels"
 
 /**
@@ -36,6 +40,12 @@ export default async function ProductPage({
 
   const live = product.status === "published"
 
+  const [controlsMap, feed] = await Promise.all([loadControls([product.id]), loadFeedEvidence()])
+  const controls = controlsMap?.get(product.id) ?? null
+  /* Without the controls table holds are unknown; the backend refuses every write until it exists. */
+  const hold = controlsMap === null ? "unknown" : controls?.saveHold ?? null
+  const readiness = assessReadiness(product, feed)
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SectionHeader
@@ -63,15 +73,43 @@ export default async function ProductPage({
         }
       />
 
+      {hold && (
+        <div className="mx-6 mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <p className="font-bold">
+            {hold === "unknown" ? "Product saves are off on this server" : "Held for measurement — this product cannot be changed"}
+          </p>
+          <p className="mt-0.5 leading-snug">
+            {hold === "unknown"
+              ? "The CatalogueControls migration has not been applied, so measurement holds cannot be read. The backend refuses product writes until it is."
+              : `${hold} Readiness and priority still work; priority is stored apart from the product.`}
+          </p>
+        </div>
+      )}
+
       <div className="grid flex-1 gap-4 px-6 py-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0">
-          <ProductForm product={product} collections={collections} />
+        <div className="min-w-0 space-y-4">
+          <ReadinessPanel readiness={readiness} />
+          {/* A disabled fieldset disables every control inside, client components included. */}
+          <fieldset disabled={Boolean(hold)} className="min-w-0">
+            <ProductForm product={product} collections={collections} />
+          </fieldset>
         </div>
 
         <aside className="space-y-4">
-          <ImagesPanel product={product} />
-          <PricePanel product={product} />
-          <ArchivePanel product={product} />
+          <PriorityPanel
+            productId={product.id}
+            priority={controls?.priority ?? DEFAULT_PRIORITY}
+            prioritySet={controls?.prioritySet ?? false}
+            setBy={controls?.prioritySetBy ?? null}
+            setAt={controls?.prioritySetAt ?? null}
+            available={controlsMap !== null}
+          />
+          <fieldset disabled={Boolean(hold)} className="min-w-0 space-y-4">
+            <SizesPanel product={product} />
+            <ImagesPanel product={product} />
+            <PricePanel product={product} />
+            <ArchivePanel product={product} />
+          </fieldset>
         </aside>
       </div>
     </div>

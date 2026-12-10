@@ -35,7 +35,7 @@ export function ImagesPanel({ product }: { product: CatalogueProduct }) {
   const ok = upload.ok ?? removed.ok ?? thumbed.ok
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section id="photos" className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-sm font-bold text-slate-900">Photographs</h2>
 
       {!product.thumbnail && (
@@ -120,15 +120,15 @@ export function ImagesPanel({ product }: { product: CatalogueProduct }) {
 /**
  * Price per variant.
  *
- * Only the default INR price. Adding or removing a variant stays in Medusa's admin — changing what
- * sizes exist is a bigger decision than changing what they cost, and it is rare enough that
- * rebuilding the option/variant machinery here would be a lot of surface for a few uses a year.
+ * Only the default INR price. A new size is added in the Sizes panel (with its SKU, price and packed
+ * weight); removing a size, or a product that varies along more than one option, stays in Medusa's
+ * admin.
  */
 export function PricePanel({ product }: { product: CatalogueProduct }) {
   const [state, action, pending] = useActionState(savePrice, EMPTY)
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section id="price" className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-sm font-bold text-slate-900">Price</h2>
 
       <div className="mt-2 space-y-3">

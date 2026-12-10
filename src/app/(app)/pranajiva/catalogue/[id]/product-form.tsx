@@ -43,7 +43,7 @@ export default function ProductForm({
     <form action={action} className="space-y-4">
       <input type="hidden" name="productId" value={product.id} />
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <section id="basics" className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-sm font-bold text-slate-900">The basics</h2>
         <p className="mt-0.5 text-[11px] text-slate-500">
           Changing the handle changes the product&rsquo;s URL. The old one stops working and
@@ -100,7 +100,7 @@ export default function ProductForm({
       </section>
 
       {FIELD_GROUPS.map((group) => (
-        <section key={group.id} className="rounded-xl border border-slate-200 bg-white p-5">
+        <section key={group.id} id={`group-${group.id}`} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-sm font-bold text-slate-900">{group.title}</h2>
           {group.blurb && (
             <p className="mt-0.5 max-w-3xl text-[11px] leading-snug text-slate-500">

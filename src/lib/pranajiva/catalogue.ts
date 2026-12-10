@@ -20,6 +20,8 @@ export interface CatalogueVariant {
   /** Paise. Null when the variant has no INR price, which is a product that cannot be bought. */
   pricePaise: number | null
   inventoryQuantity: number | null
+  /** Packed (shipping) weight in grams — Medusa's variant.weight. Net fill is in the size name. */
+  weightGrams: number | null
 }
 
 export interface CatalogueImage {
@@ -59,7 +61,7 @@ export interface CatalogueSummary {
   warnings: string[]
 }
 
-const BRAND_FILTER = `(
+export const BRAND_FILTER = `(
   p.metadata->>'brand' = 'pranajiva'
   OR EXISTS (
     SELECT 1 FROM product_collection pc
@@ -162,7 +164,7 @@ export async function getCatalogueProduct(id: string): Promise<CatalogueProduct 
   )
 
   const { rows: variants } = await db.query(
-    `SELECT pv.id, pv.title, pv.sku, pv.inventory_quantity,
+    `SELECT pv.id, pv.title, pv.sku, pv.inventory_quantity, pv.weight,
             (SELECT ma.amount
                FROM product_variant_money_amount pvma
                JOIN money_amount ma ON ma.id = pvma.money_amount_id
@@ -204,6 +206,7 @@ export async function getCatalogueProduct(id: string): Promise<CatalogueProduct 
       sku: v.sku,
       pricePaise: v.price_paise,
       inventoryQuantity: v.inventory_quantity,
+      weightGrams: typeof v.weight === "number" && v.weight > 0 ? v.weight : null,
     })),
     orderCount: orders[0]?.n ?? 0,
   }
