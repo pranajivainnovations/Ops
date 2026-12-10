@@ -71,17 +71,20 @@ test("a feed error is a Google Shopping blocker naming the size, the reason and 
     NOW
   )
   assert.equal(r.feedClear, false)
-  assert.equal(r.blockers.length, 2)
+  /* The refill is held out (a blocker); the jar is in the feed, so its page-check error is unknown, not a blocker. */
+  assert.equal(r.blockers.length, 1)
   const price = r.blockers.find((b) => b.reason === "No INR price")!
   assert.equal(price.kind, "blocker")
   assert.equal(price.variant, "250 g Refill · PJ-BFP-250-REFILL")
   assert.deepEqual(price.where, { label: "Price", anchor: "price" })
   assert.equal(price.source, "Merchant feed report")
-  const page = r.blockers.find((b) => b.reason.startsWith("Price differs"))!
+  const page = r.unknown.find((u) => u.reason.includes("Price differs"))!
+  assert.equal(page.kind, "unknown")
+  assert.match(page.reason, /^In the Google Shopping feed, but the report's page check could not confirm it/)
   assert.equal(page.where.anchor, null)
   /* Another product's issue and feed warnings are not blockers here. */
   assert.ok(!r.blockers.some((b) => b.reason === "No SKU"))
-  assert.match(r.feedLine, /2 blockers/)
+  assert.match(r.feedLine, /1 blocker, 1 page check unconfirmed \(/)
 })
 
 test("an unavailable report is unknown, never a pass", () => {
@@ -161,4 +164,27 @@ test("priority accepts P1–P3 only", () => {
   assert.equal(parsePriority(" P3 "), "P3")
   assert.equal(parsePriority("P4"), null)
   assert.equal(parsePriority(""), null)
+})
+
+test("two-size pages: the report's 'no Product schema' on offers that are in the feed is unknown, not a blocker (10 Dec 2026)", () => {
+  const r = assessReadiness(
+    beetroot(),
+    fresh(
+      report(
+        [
+          { level: "error", product: "beetroot-face-pack", sku: "PJ-BFP-100-JAR", issue: "Product page has no Product schema for this SKU" },
+          { level: "error", product: "beetroot-face-pack", sku: "PJ-BFP-250-REFILL", issue: "Product page has no Product schema for this SKU" },
+        ],
+        ["PJ-BFP-100-JAR", "PJ-BFP-250-REFILL"]
+      )
+    ),
+    NOW
+  )
+  assert.equal(r.blockers.length, 0)
+  assert.equal(r.feedClear, false)
+  assert.deepEqual(r.unknown.map((u) => u.key), [
+    "page:PJ-BFP-100-JAR:Product page has no Product schema for this SKU",
+    "page:PJ-BFP-250-REFILL:Product page has no Product schema for this SKU",
+  ])
+  assert.match(r.feedLine, /0 blockers, 2 page checks unconfirmed/)
 })

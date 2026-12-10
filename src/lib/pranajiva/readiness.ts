@@ -121,9 +121,18 @@ export function formatIst(iso: string): string {
   return t.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST"
 }
 
-/** Findings from the feed report for one product. */
+/**
+ * Findings from the feed report for one product.
+ *
+ * A blocker is an offer the report holds OUT of the feed. The report also compares each included offer
+ * with its product page; an error there on an offer that IS in the feed did not keep it out, so it is
+ * "unknown" (the page check could not confirm it), never a blocker. Not hypothetical: on 10 Dec 2026 the
+ * report flagged every two-size page "no Product schema" because it reads only a top-level Product, while
+ * the pages carry a valid ProductGroup with one Product per SKU.
+ */
 function feedFindings(p: ReadinessProduct, report: FeedReport, kind: "blocker" | "unknown", staleNote: string): Finding[] {
   const bySku = new Map(p.variants.filter((v) => v.sku).map((v) => [v.sku as string, v]))
+  const inFeed = new Set(report.items.map((i) => i.id))
   const seen = new Set<string>()
   const out: Finding[] = []
   for (const i of report.issues) {
@@ -131,13 +140,15 @@ function feedFindings(p: ReadinessProduct, report: FeedReport, kind: "blocker" |
     /* Warnings are advisory; packed weight is reported from the record instead (it is current). */
     if (i.level !== "error") continue
     const v = i.sku ? bySku.get(i.sku) : undefined
-    const key = `feed:${i.sku ?? "-"}:${i.issue}`
+    const included = Boolean(i.sku && inFeed.has(i.sku))
+    const key = `${included ? "page" : "feed"}:${i.sku ?? "-"}:${i.issue}`
     if (seen.has(key)) continue
     seen.add(key)
+    const reason = included ? `In the Google Shopping feed, but the report's page check could not confirm it: ${i.issue}` : i.issue
     out.push({
       key,
-      kind,
-      reason: staleNote ? `${i.issue} (${staleNote})` : i.issue,
+      kind: included ? "unknown" : kind,
+      reason: staleNote ? `${reason} (${staleNote})` : reason,
       variant: v ? variantLabel(v) : i.sku,
       where: feedEditLocation(i.issue),
       source: FEED_SOURCE,
@@ -193,7 +204,7 @@ export function assessReadiness(p: ReadinessProduct, feed: FeedEvidence, now: Da
       unknown.push(...feedFindings(p, feed.report, "unknown", note))
       feedLine = `Google Shopping: not current — last report ${formatIst(feed.report.generatedAt)}.`
     } else {
-      blockers.push(...feedFindings(p, feed.report, "blocker", ""))
+      for (const f of feedFindings(p, feed.report, "blocker", "")) (f.kind === "blocker" ? blockers : unknown).push(f)
       const inFeed = new Set(feed.report.items.map((i) => i.id))
       /* A published size that is neither in the feed nor named by an error is unaccounted for: unknown, not a pass. */
       for (const v of p.variants) {
@@ -208,10 +219,13 @@ export function assessReadiness(p: ReadinessProduct, feed: FeedEvidence, now: Da
           source: FEED_SOURCE,
         })
       }
-      feedClear = blockers.length === 0 && !unknown.some((u) => u.key.startsWith("feed:"))
+      const unconfirmed = unknown.filter((u) => u.key.startsWith("page:")).length
+      feedClear = blockers.length === 0 && !unknown.some((u) => u.key.startsWith("feed:") || u.key.startsWith("page:"))
       feedLine = feedClear
         ? `Google Shopping: every size is in the feed (report ${formatIst(feed.report.generatedAt)}).`
-        : `Google Shopping: ${blockers.length} blocker${blockers.length === 1 ? "" : "s"} (report ${formatIst(feed.report.generatedAt)}).`
+        : `Google Shopping: ${blockers.length} blocker${blockers.length === 1 ? "" : "s"}${
+            unconfirmed ? `, ${unconfirmed} page check${unconfirmed === 1 ? "" : "s"} unconfirmed` : ""
+          } (report ${formatIst(feed.report.generatedAt)}).`
     }
   }
 
