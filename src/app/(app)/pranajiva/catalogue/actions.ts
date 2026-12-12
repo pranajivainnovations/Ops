@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
 import { getCurrentSession } from "@/lib/auth"
+import { getDbPool } from "@/lib/db"
 import { callBackend } from "@/lib/backend"
 import { getCatalogueProduct } from "@/lib/pranajiva/catalogue"
 import { FIELD_GROUPS, fromFormValue } from "@/lib/pranajiva/product-fields"
 import { uploadProductImage } from "@/lib/s3"
 import { parsePriority } from "@/lib/pranajiva/readiness"
 import { loadControls, savePriority } from "@/lib/pranajiva/readiness-data"
+import { assertNotOnHeldGuide, LinkError } from "@/lib/pranajiva/ingredient-links-data"
 
 /**
  * Every write the catalogue screen makes.
@@ -30,6 +32,27 @@ const BASE = "/pranajiva/catalogue"
 export interface ActionResult {
   error?: string
   ok?: string
+}
+
+/**
+ * Refusal text when the product is listed on a held ingredient guide (Sprint 8 Phase B,
+ * lib/pranajiva/ingredient-links-data.ts). Every write that prints on a guide card checks it;
+ * packed weight and priority do not print there and do not.
+ */
+async function heldGuideRefusal(productId: string): Promise<string | null> {
+  if (!productId) return null
+  try {
+    await assertNotOnHeldGuide(productId)
+    return null
+  } catch (e) {
+    if (e instanceof LinkError) return e.message
+    throw e
+  }
+}
+
+async function productOfVariant(variantId: string): Promise<string> {
+  const { rows } = await getDbPool().query(`SELECT product_id FROM product_variant WHERE id = $1`, [variantId])
+  return rows[0]?.product_id ?? ""
 }
 
 /** Nobody signed in, nothing happens. Every action starts here. */
@@ -92,9 +115,12 @@ export async function saveProduct(
   formData: FormData
 ): Promise<ActionResult> {
   await requireSession()
+  const session = await getCurrentSession()
 
   const productId = String(formData.get("productId") ?? "")
   if (!productId) return { error: "Which product? No id was submitted." }
+  const held = await heldGuideRefusal(productId)
+  if (held) return { error: held }
 
   const metadata: Record<string, unknown> = {}
   for (const group of FIELD_GROUPS) {
@@ -107,7 +133,7 @@ export async function saveProduct(
     }
   }
 
-  const { error } = await callBackend("/ops/pranajiva/products", {
+  const { data, error } = await callBackend<{ carriedLinks?: Array<{ guide: string; from: string; to: string }> }>("/ops/pranajiva/products", {
     action: "update",
     productId,
     title: String(formData.get("title") ?? ""),
@@ -119,13 +145,21 @@ export async function saveProduct(
       ? String(formData.get("collectionId") ?? "")
       : undefined,
     metadata,
+    /* Who renamed an ingredient line, for the link that follows it (Sprint 8 Phase B). */
+    actor: session ? { id: session.userId, email: session.email } : undefined,
   })
 
   if (error) return { error }
 
   revalidatePath(BASE)
   revalidatePath(`${BASE}/${productId}`)
-  return { ok: "Saved." }
+  revalidatePath("/pranajiva/ingredient-links")
+  const carried = data?.carriedLinks ?? []
+  return {
+    ok: carried.length
+      ? `Saved. The ${carried.map((c) => c.guide).join(", ")} guide link${carried.length === 1 ? " follows" : "s follow"} the renamed ingredient.`
+      : "Saved.",
+  }
 }
 
 /* ── Price ──────────────────────────────────────────────────────────────────────────────────── */
@@ -139,6 +173,8 @@ export async function savePrice(
   const productId = String(formData.get("productId") ?? "")
   const variantId = String(formData.get("variantId") ?? "")
   if (!variantId) return { error: "No variant was submitted." }
+  const held = await heldGuideRefusal(productId || (await productOfVariant(variantId)))
+  if (held) return { error: held }
 
   const { error } = await callBackend("/ops/pranajiva/products", {
     action: "setPrice",
@@ -171,6 +207,8 @@ export async function uploadImages(
 
   const productId = String(formData.get("productId") ?? "")
   if (!productId) return { error: "Which product? No id was submitted." }
+  const held = await heldGuideRefusal(productId)
+  if (held) return { error: held }
 
   const product = await getCatalogueProduct(productId)
   if (!product) return { error: "That product is not in the PranaJiva catalogue." }
@@ -216,6 +254,8 @@ export async function removeImage(
   const productId = String(formData.get("productId") ?? "")
   const url = String(formData.get("url") ?? "")
   if (!productId || !url) return { error: "Nothing to remove." }
+  const held = await heldGuideRefusal(productId)
+  if (held) return { error: held }
 
   const product = await getCatalogueProduct(productId)
   if (!product) return { error: "That product is not in the PranaJiva catalogue." }
@@ -241,6 +281,8 @@ export async function makeThumbnail(
   const productId = String(formData.get("productId") ?? "")
   const url = String(formData.get("url") ?? "")
   if (!productId || !url) return { error: "Nothing to set." }
+  const held = await heldGuideRefusal(productId)
+  if (held) return { error: held }
 
   const product = await getCatalogueProduct(productId)
   if (!product) return { error: "That product is not in the PranaJiva catalogue." }
@@ -281,6 +323,8 @@ export async function archiveProduct(
   const productId = String(formData.get("productId") ?? "")
   const restore = String(formData.get("restore") ?? "") === "true"
   if (!productId) return { error: "Which product? No id was submitted." }
+  const held = await heldGuideRefusal(productId)
+  if (held) return { error: held }
 
   const { error } = await callBackend("/ops/pranajiva/products", {
     action: restore ? "restore" : "archive",
@@ -305,6 +349,8 @@ export async function addSize(_prev: ActionResult, formData: FormData): Promise<
 
   const productId = String(formData.get("productId") ?? "")
   if (!productId) return { error: "No product was submitted." }
+  const held = await heldGuideRefusal(productId)
+  if (held) return { error: held }
 
   const { error } = await callBackend("/ops/pranajiva/products", {
     action: "addVariant",

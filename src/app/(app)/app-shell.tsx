@@ -177,6 +177,7 @@ const BRANDS: Brand[] = [
           { href: "/pranajiva/sample-campaigns", label: "Sample campaigns", icon: "tag" },
           /* Return address, UPI payee and inserts for the printed dispatch kit. */
           { href: "/pranajiva/print-kit", label: "Print kit", icon: "printer" },
+          { href: "/pranajiva/ingredient-links", label: "Ingredient links", icon: "leaf" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */
           { href: "/pranajiva/subscribers", label: "Email sign-ups", icon: "message" },
           /* pranajiva.in/tracker usage. Counts only — the health data is encrypted and private. */
