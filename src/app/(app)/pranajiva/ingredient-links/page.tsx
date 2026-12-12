@@ -1,10 +1,9 @@
-import { getCurrentSession } from "@/lib/auth"
+import Link from "next/link"
+
 import { ist } from "@/lib/ist"
 import { linkGaps, renderLinks } from "@/lib/pranajiva/ingredient-links"
 import {
-  isApprover,
   linksReady,
-  loadApprovers,
   loadChanges,
   loadLinkProducts,
   loadLinks,
@@ -19,8 +18,9 @@ export const dynamic = "force-dynamic"
 
 /**
  * Which ingredient guide each product's listed ingredient links to, and back (Sprint 8 Phase B).
- * Every change is a draft with a preview of the exact public pages it changes; an approver on the
- * allowlist approves it, and the change is live within five minutes and queued for IndexNow.
+ * Every change is a draft with a preview of the exact public pages it changes; any signed-in OPS user
+ * can approve or reject it (owner decision, 12 Dec 2026), and an approved change is live within five
+ * minutes and queued for IndexNow.
  */
 export default async function IngredientLinksPage() {
   const ready = await linksReady()
@@ -36,14 +36,11 @@ export default async function IngredientLinksPage() {
     )
   }
 
-  const session = await getCurrentSession()
-  const [links, products, registry, changes, approvers, canDecide, holds] = await Promise.all([
+  const [links, products, registry, changes, holds] = await Promise.all([
     loadLinks(),
     loadLinkProducts(),
     loadRegistry(),
     loadChanges(),
-    loadApprovers(),
-    session?.userId ? isApprover(session.userId) : Promise.resolve(false),
     getDbPool()
       .query(`SELECT product_id, save_hold FROM pranajiva.product_controls WHERE save_hold IS NOT NULL`)
       .then((r) => new Map<string, string>(r.rows.map((x) => [x.product_id, x.save_hold])))
@@ -97,7 +94,7 @@ export default async function IngredientLinksPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <SectionHeader
         title="Ingredient links"
-        description="Which guide each product's ingredient links to, and back. Draft a change, check its preview, then an approver approves it."
+        description="Which guide each product's ingredient links to, and back. Draft a change, check its preview, then approve or reject it."
       />
       <div className="space-y-4 px-6 py-4">
         {!registry && (
@@ -108,14 +105,13 @@ export default async function IngredientLinksPage() {
         )}
         <section className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Who approves</h2>
-          {approvers.length === 0 ? (
-            <p className="mt-1">No approvers yet: drafts can be made, but nothing can be approved until the owner names approvers.</p>
-          ) : (
-            <p className="mt-1">{approvers.map((a) => a.name || a.email || a.id).join(", ")}.</p>
-          )}
+          <p className="mt-1">Anyone signed in to OPS can draft, approve or reject a change.</p>
           <p className="mt-1 text-[11px] text-slate-400">
-            {canDecide ? "You can approve. " : "You can draft changes; approval needs an approver. "}
-            Approving your own draft is allowed and recorded as self-approved. Held pages ({registry ? [...registry.holds.productPages.map((h) => `/shop/${h}`), ...registry.holds.guidePages.map((s) => `/ingredients/${s}`)].join(", ") : "unknown"}) cannot change.
+            Deciding your own draft is allowed and is flagged in the history. Content gaps these links leave are listed in{" "}
+            <Link href="/seo/pranajiva/geo/readiness?area=Content" className="underline">
+              Readiness &amp; pending actions
+            </Link>
+            . Held pages ({registry ? [...registry.holds.productPages.map((h) => `/shop/${h}`), ...registry.holds.guidePages.map((s) => `/ingredients/${s}`)].join(", ") : "unknown"}) cannot change.
           </p>
         </section>
 
@@ -165,7 +161,7 @@ export default async function IngredientLinksPage() {
                       ))}
                     </div>
                   )}
-                  <DraftActions id={c.id} canDecide={canDecide} stale={stale || Boolean(c.preview?.held.length)} />
+                  <DraftActions id={c.id} stale={stale || Boolean(c.preview?.held.length)} />
                 </li>
               )
             })}
@@ -240,7 +236,7 @@ export default async function IngredientLinksPage() {
                 {guideName(c.guide)}
                 {c.listedName ? ` (“${c.listedName}”)` : ""} · proposed by {c.proposedBy} {ist(c.proposedAt)} · {c.state === "withdrawn" ? "withdrawn" : "decided"} by{" "}
                 {c.decidedBy} {c.decidedAt ? ist(c.decidedAt) : ""}
-                {c.selfApproved ? " · self-approved" : ""}
+                {c.selfApproved ? (c.state === "approved" ? " · self-approved" : " · own proposal") : ""}
                 {c.decisionNote ? ` · “${c.decisionNote}”` : ""}
                 {c.preview ? ` · ${c.preview.pages.length} page${c.preview.pages.length === 1 ? "" : "s"} changed` : ""}
               </li>

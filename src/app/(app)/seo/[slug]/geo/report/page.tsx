@@ -295,7 +295,7 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
             </Link>
           </h3>
           <p className="text-[11px] text-slate-500">
-            {r.readiness.summary.blocked} blocked · {r.readiness.summary.pending} pending · {r.readiness.summary.in_progress ?? 0} in progress · {r.readiness.summary.scheduled} scheduled · {r.readiness.summary.deferred} deferred
+            {r.readiness.summary.blocked} blocked · {r.readiness.summary.pending} pending · {r.readiness.summary.in_progress ?? 0} in progress · {r.readiness.summary.scheduled} scheduled · {r.readiness.summary.deferred} deferred{r.readiness.summary.unknown ? ` · ${r.readiness.summary.unknown} unknown` : ""}
           </p>
           {r.readiness.newUnresolved.length === 0 && r.readiness.overdue.length === 0 ? (
             <p className="text-xs text-slate-500">No new unresolved dependency this week.</p>

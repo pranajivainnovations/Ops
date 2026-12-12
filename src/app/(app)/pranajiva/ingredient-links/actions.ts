@@ -91,7 +91,7 @@ export async function decideLink(changeId: string, decision: "approve" | "reject
     if (decision !== "approve" && decision !== "reject") throw new LinkError("Unknown decision.")
     const by = await actor()
     const { pages, selfApproved } = await decideChange(String(changeId), decision, String(note ?? ""), by)
-    if (decision === "reject") return "Rejected. Nothing changed on the site."
+    if (decision === "reject") return `Rejected. Nothing changed on the site.${selfApproved ? " Recorded as rejecting your own proposal." : ""}`
     const flag = selfApproved ? " Recorded as approving your own proposal." : ""
     if (!pages.length) return `Approved. No public page changes.${flag}`
     /* Same flow as every other publication: the backend queues them, sends after the pages refresh. */

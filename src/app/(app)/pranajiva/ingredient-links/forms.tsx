@@ -140,7 +140,7 @@ export function ProposeForm({
           ))}
       </fieldset>
       <label className="block space-y-1 sm:col-span-2">
-        <span className={label}>Why (shown to the approver)</span>
+        <span className={label}>Why (shown to whoever reviews it)</span>
         <input className={input} value={note} onChange={(e) => setNote(e.target.value)} disabled={disabled} />
       </label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
@@ -154,23 +154,19 @@ export function ProposeForm({
   )
 }
 
-export function DraftActions({ id, canDecide, stale }: { id: string; canDecide: boolean; stale: boolean }) {
+export function DraftActions({ id, stale }: { id: string; stale: boolean }) {
   const { result, pending, go } = useAction()
   const [note, setNote] = useState("")
   return (
     <div className="mt-3 space-y-2">
       <input className={input} placeholder="Note for the record (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex flex-wrap gap-2">
-        {canDecide && (
-          <>
-            <button className={primary} disabled={pending || stale} onClick={() => go(() => decideLink(id, "approve", note))}>
-              Approve
-            </button>
-            <button className={quiet} disabled={pending} onClick={() => go(() => decideLink(id, "reject", note))}>
-              Reject
-            </button>
-          </>
-        )}
+        <button className={primary} disabled={pending || stale} onClick={() => go(() => decideLink(id, "approve", note))}>
+          Approve
+        </button>
+        <button className={quiet} disabled={pending} onClick={() => go(() => decideLink(id, "reject", note))}>
+          Reject
+        </button>
         <button className={quiet} disabled={pending} onClick={() => go(() => refreshLinkPreview(id))}>
           Refresh preview
         </button>

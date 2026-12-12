@@ -8,10 +8,10 @@
  * approved rows through the backend (/store/pranajiva/ingredient-links).
  *
  * ── Approval ──────────────────────────────────────────────────────────────────────────────────
- * OPS has no roles (deferred, 9 Dec 2026), so the permission is an allowlist:
- * pranajiva.link_approvers. Anyone signed in can propose, refresh or withdraw a draft; only a listed
- * approver can approve or reject. Approving your own proposal is allowed and recorded as
- * self-approved, so the history shows it. Approval is refused when:
+ * Owner decision, 12 Dec 2026: any signed-in, active OPS user can draft, approve or reject. (The
+ * Phase B allowlist, pranajiva.link_approvers, is no longer read; the table stays as a record.)
+ * Deciding your own proposal is allowed and recorded (self_approved), so the history flags it.
+ * Approval is refused when:
  *   - the link changed since the draft was previewed (refresh the preview first),
  *   - the page registry (guides and holds, from the storefront) cannot be read — fail closed,
  *   - the change would alter a held page, or the product is on a measurement hold.
@@ -150,15 +150,6 @@ export async function loadChanges(limit = 200): Promise<StoredChange[]> {
   return rows.map(toChange)
 }
 
-export async function loadApprovers(): Promise<Array<{ id: string; email: string | null; name: string | null; addedBy: string; addedAt: string }>> {
-  const { rows } = await getDbPool().query(
-    `SELECT a.ops_user_id, a.added_by, a.added_at, u.email, u.name
-       FROM pranajiva.link_approvers a LEFT JOIN baker_network.ops_users u ON u.id = a.ops_user_id
-      ORDER BY a.added_at`
-  )
-  return rows.map((r) => ({ id: r.ops_user_id, email: r.email, name: r.name, addedBy: r.added_by, addedAt: new Date(r.added_at).toISOString() }))
-}
-
 /** Products on a measurement hold (pranajiva.product_controls.save_hold): their links do not change either. */
 async function heldProducts(db: { query: (q: string, v?: unknown[]) => Promise<{ rows: Array<Record<string, string>> }> }): Promise<Map<string, string>> {
   const { rows: ready } = await db.query(`SELECT to_regclass('pranajiva.product_controls')::text AS t`)
@@ -253,11 +244,6 @@ export async function withdrawChange(changeId: string, by: Actor, note: string):
   if (!rowCount) throw new LinkError("That draft is no longer open.")
 }
 
-export async function isApprover(userId: string): Promise<boolean> {
-  const { rows } = await getDbPool().query(`SELECT 1 FROM pranajiva.link_approvers WHERE ops_user_id = $1`, [userId])
-  return rows.length > 0
-}
-
 /**
  * Approve or reject a draft. Approval applies it to the live links in the same transaction, moves
  * the rendered-change date when a public page changes, and returns the pages to tell search
@@ -278,8 +264,9 @@ export async function decideChange(
     await client.query("BEGIN")
     /* One decision at a time: two approvals touching the same guide must not both pass their checks. */
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('pranajiva.ingredient_links'))`)
-    const { rows: allowed } = await client.query(`SELECT 1 FROM pranajiva.link_approvers WHERE ops_user_id = $1`, [by.id])
-    if (!allowed.length) throw new LinkError("You are not on the ingredient-link approver list. Ask the owner to add you.")
+    /* Any active OPS user may decide. A session outlives a deactivation by up to 7 days, so check. */
+    const { rows: allowed } = await client.query(`SELECT 1 FROM baker_network.ops_users WHERE id::text = $1 AND is_active`, [by.id])
+    if (!allowed.length) throw new LinkError("Your OPS account is not active, so nothing was decided.")
     const { rows } = await client.query(`SELECT * FROM pranajiva.ingredient_link_changes WHERE id = $1 FOR UPDATE`, [changeId])
     if (!rows[0] || rows[0].state !== "draft") throw new LinkError("That draft is no longer open.")
     const c = toChange(rows[0])

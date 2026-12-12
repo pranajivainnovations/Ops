@@ -2,7 +2,9 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { loadTeam } from "@/app/(app)/board/data"
+import { getCurrentSession } from "@/lib/auth"
 import { geoReady } from "@/lib/geo"
+import { syncContentGaps, type GapCheck } from "@/lib/pranajiva/content-gaps-data"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { Chip } from "../intel-ui"
@@ -25,10 +27,19 @@ const TONE: Record<ReadinessStatus, "slate" | "emerald" | "amber" | "rose" | "sk
   in_progress: "violet",
   scheduled: "sky",
   deferred: "slate",
+  unknown: "sky",
   completed: "emerald",
 }
-const LABEL: Record<ReadinessStatus, string> = { blocked: "Blocked", pending: "Pending", in_progress: "In progress", scheduled: "Scheduled", deferred: "Deferred", completed: "Completed" }
-const ORDER: ReadinessStatus[] = ["blocked", "pending", "in_progress", "scheduled", "deferred", "completed"]
+const LABEL: Record<ReadinessStatus, string> = {
+  blocked: "Blocked",
+  pending: "Pending",
+  unknown: "Unknown",
+  in_progress: "In progress",
+  scheduled: "Scheduled",
+  deferred: "Deferred",
+  completed: "Completed",
+}
+const ORDER: ReadinessStatus[] = ["blocked", "pending", "unknown", "in_progress", "scheduled", "deferred", "completed"]
 
 const linkOf = (base: string, l: string | null) => (!l ? null : l.startsWith("/") ? l : l.startsWith("?") ? `${base}${l}` : `${base}/${l}`)
 const date = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
@@ -41,6 +52,17 @@ export default async function ReadinessPage({ params, searchParams }: { params: 
   const site = await loadSite(slug)
   if (!site) notFound()
   const base = `/seo/${site.slug}`
+  /* Sprint 8 Phase C: PranaJiva content gaps are re-checked and recorded before the list is read. */
+  let gaps: GapCheck | null = null
+  if (site.slug === "pranajiva") {
+    const session = await getCurrentSession()
+    gaps = session?.userId
+      ? await syncContentGaps(site.id, session.userId).catch((e) => {
+          console.error(`[content-gaps] ${e instanceof Error ? e.message : e}`)
+          return { checked: false, note: "Content gaps could not be checked just now. The items below are from the last check.", findings: [] }
+        })
+      : null
+  }
   const [res, team] = await Promise.all([geoReadiness(site.id), loadTeam().catch(() => [])])
   const people = team.map((t: { id: string; name: string }) => ({ id: t.id, name: t.name }))
   const d = res.data
@@ -67,6 +89,12 @@ export default async function ReadinessPage({ params, searchParams }: { params: 
         </p>
       </div>
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
+      {gaps && (
+        <p className={`rounded-lg border px-3 py-2 text-[11px] ${gaps.checked ? "border-slate-200 bg-slate-50 text-slate-600" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+          {gaps.note} Content gaps are in the <b>Content</b> area: missing guides, ingredients without links, and live pages that differ from the approved links.
+          Held pages show as deferred; pages the last crawl did not cover show as unknown.
+        </p>
+      )}
       {d && (
         <>
           <section className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4">

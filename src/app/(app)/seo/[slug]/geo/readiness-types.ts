@@ -1,5 +1,6 @@
 /** GEO Readiness & Pending Actions — shapes returned by the backend (services/geo/readiness.ts). */
-export type ReadinessStatus = "completed" | "in_progress" | "pending" | "blocked" | "scheduled" | "deferred"
+/** "unknown": recorded by a finder (content gaps) when the evidence is unavailable; never set by hand. */
+export type ReadinessStatus = "completed" | "in_progress" | "pending" | "blocked" | "scheduled" | "deferred" | "unknown"
 
 export interface ReadinessItem {
   id: string
