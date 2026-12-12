@@ -7,10 +7,14 @@ import {
 } from "@/lib/pranajiva/catalogue"
 import { assessReadiness, DEFAULT_PRIORITY } from "@/lib/pranajiva/readiness"
 import { loadControls, loadFeedEvidence } from "@/lib/pranajiva/readiness-data"
+import { assessVisibility, PILOT_HANDLES } from "@/lib/pranajiva/visibility"
+import { loadVisibilityEvidence } from "@/lib/pranajiva/visibility-data"
+import { getCurrentSession } from "@/lib/auth"
 import { SectionHeader } from "../../_components/section"
 import { PriorityPanel, SizesPanel } from "./growth-panels"
 import ProductForm from "./product-form"
 import ReadinessPanel from "./readiness-panel"
+import VisibilityPanel from "./visibility-panel"
 import { ArchivePanel, ImagesPanel, PricePanel } from "./side-panels"
 
 /**
@@ -45,6 +49,16 @@ export default async function ProductPage({
   /* Without the controls table holds are unknown; the backend refuses every write until it exists. */
   const hold = controlsMap === null ? "unknown" : controls?.saveHold ?? null
   const readiness = assessReadiness(product, feed)
+
+  /* Search & AI visibility: Phase D pilot products only, read-only. */
+  const visibility = PILOT_HANDLES.includes(product.handle)
+    ? await loadVisibilityEvidence(
+        product.handle,
+        product.variants.map((v) => ({ sku: v.sku ?? v.id, title: v.title ?? "Untitled size" })),
+        (await getCurrentSession())?.userId ?? null
+      )
+    : null
+  const assessed = visibility ? assessVisibility(visibility) : null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -89,6 +103,16 @@ export default async function ProductPage({
       <div className="grid flex-1 gap-4 px-6 py-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           <ReadinessPanel readiness={readiness} />
+          {visibility && assessed && (
+            <VisibilityPanel
+              signals={assessed.signals}
+              gaps={assessed.gaps}
+              proposal={assessed.proposal}
+              offers={visibility.offers}
+              pageUrl={visibility.pageUrl}
+              siteSlug={visibility.siteSlug}
+            />
+          )}
           {/* A disabled fieldset disables every control inside, client components included. */}
           <fieldset disabled={Boolean(hold)} className="min-w-0">
             <ProductForm product={product} collections={collections} />
