@@ -145,7 +145,7 @@ export default async function ReadinessPage({ params, searchParams }: { params: 
 function Row({ i, base, siteId, people }: { i: ReadinessItem; base: string; siteId: string; people: Array<{ id: string; name: string }> }) {
   const to = linkOf(base, i.link)
   return (
-    <div className="space-y-1.5 p-4">
+    <div id={i.id} className="scroll-mt-4 space-y-1.5 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Chip tone={TONE[i.status]}>{LABEL[i.status]}</Chip>
         <span className="text-[11px] font-semibold text-slate-500">P{i.priority}</span>

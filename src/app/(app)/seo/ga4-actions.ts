@@ -99,7 +99,7 @@ export async function restoreTestOrder(siteId: string, exclusionId: string, note
   return done(error, "Restored — it counts again. The exclusion and the restore are both kept.")
 }
 
-export async function loadAttribution(siteId: string, days: number): Promise<{ data?: AttributionView; error?: string }> {
-  const { data, error } = await seo<AttributionView>({ action: "attribution", siteId, days })
+export async function loadAttribution(siteId: string, days: number, variantIds?: string[]): Promise<{ data?: AttributionView; error?: string }> {
+  const { data, error } = await seo<AttributionView>({ action: "attribution", siteId, days, ...(variantIds?.length ? { variantIds } : {}) })
   return error ? { error } : { data: data! }
 }

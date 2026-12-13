@@ -161,6 +161,8 @@ export interface AttributionMoney {
 export interface AttributionView {
   rulesVersion: string
   window: { from: string; to: string; timeZone: string }
+  /** Set when the view is narrowed to one product (Phase F); values stay whole-order. */
+  scope?: { variantIds: string[]; note: string } | null
   total: AttributionMoney
   cancelledOrders: number
   excludedTests: number

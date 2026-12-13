@@ -77,6 +77,14 @@ export default async function ProductPage({
                 View on the site
               </a>
             )}
+            {PILOT_HANDLES.includes(product.handle) && (
+              <Link
+                href={`/pranajiva/catalogue/${product.id}/growth`}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Product growth
+              </Link>
+            )}
             <Link
               href="/pranajiva/catalogue"
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
