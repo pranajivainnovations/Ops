@@ -187,19 +187,31 @@ export function PricePanel({ product }: { product: CatalogueProduct }) {
  */
 export function ArchivePanel({ product }: { product: CatalogueProduct }) {
   const [state, action, pending] = useActionState(archiveProduct, EMPTY)
-  const isOff = product.status === "rejected"
+  /* Three states, one panel: a draft is published here (the backend's "restore" sets `published`
+     from any state), a live product is taken off, and one taken off is put back. Until 14 Dec 2026
+     a draft had no way to go live from OPS at all. */
+  const mode = product.status === "published" ? "live" : product.status === "rejected" ? "off" : "draft"
+  const goLive = mode !== "live"
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section className={`rounded-xl border bg-white p-5 ${mode === "draft" ? "border-emerald-300" : "border-slate-200"}`}>
       <h2 className="text-sm font-bold text-slate-900">
-        {isOff ? "Off the site" : "Remove from the site"}
+        {mode === "draft" ? "Publish" : mode === "off" ? "Off the site" : "Remove from the site"}
       </h2>
 
       <p className="mt-1 text-[11px] leading-snug text-slate-500">
-        {isOff
-          ? "This product is hidden from the storefront, the sitemap and the Google feed. Putting it back publishes it again."
-          : "Hides it from the storefront, the sitemap and the Google feed. Nothing is deleted and you can put it back."}
+        {mode === "draft"
+          ? "This product is a draft: customers can’t see it yet. Publishing puts it on pranajiva.in, the sitemap and the Google feed. You can take it off again at any time."
+          : mode === "off"
+            ? "This product is hidden from the storefront, the sitemap and the Google feed. Putting it back publishes it again."
+            : "Hides it from the storefront, the sitemap and the Google feed. Nothing is deleted and you can put it back."}
       </p>
+
+      {goLive && !product.thumbnail && (
+        <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+          No photo yet. It will show without a picture and stay out of the Google feed until one is added.
+        </p>
+      )}
 
       {product.orderCount > 0 && (
         <p className="mt-2 text-[11px] text-slate-500">
@@ -210,17 +222,17 @@ export function ArchivePanel({ product }: { product: CatalogueProduct }) {
 
       <form action={action} className="mt-3">
         <input type="hidden" name="productId" value={product.id} />
-        <input type="hidden" name="restore" value={isOff ? "true" : "false"} />
+        <input type="hidden" name="restore" value={goLive ? "true" : "false"} />
         <button
           type="submit"
           disabled={pending}
           className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50 ${
-            isOff
+            goLive
               ? "bg-emerald-600 text-white hover:bg-emerald-700"
               : "border border-rose-200 text-rose-700 hover:bg-rose-50"
           }`}
         >
-          {pending ? "Working…" : isOff ? "Put back on the site" : "Take off the site"}
+          {pending ? "Working…" : mode === "draft" ? "Publish to the site" : mode === "off" ? "Put back on the site" : "Take off the site"}
         </button>
       </form>
 

@@ -107,7 +107,7 @@ export default async function IngredientLinksPage() {
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">1. Draft a change</h2>
           <ProposeForm
             products={formProducts}
-            guides={(registry?.guides ?? []).map((g) => ({ slug: g.slug, name: g.name, published: g.published }))}
+            guides={(registry?.guides ?? []).map((g) => ({ slug: g.slug, name: g.name, published: g.published, match: g.match }))}
             disabled={!registry}
           />
         </section>

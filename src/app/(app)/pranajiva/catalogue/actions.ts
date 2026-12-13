@@ -335,7 +335,7 @@ export async function archiveProduct(
 
   revalidatePath(BASE)
   revalidatePath(`${BASE}/${productId}`)
-  return { ok: restore ? "Back on the site." : "Taken off the site." }
+  return { ok: restore ? "Live on the site." : "Taken off the site." }
 }
 
 /* ── Sizes and packed weight ────────────────────────────────────────────────────────────────── */

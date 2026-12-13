@@ -50,7 +50,7 @@ export function ProposeForm({
   disabled,
 }: {
   products: FormProduct[]
-  guides: Array<{ slug: string; name: string; published: boolean }>
+  guides: Array<{ slug: string; name: string; published: boolean; match: { source: string; flags: string } }>
   disabled: boolean
 }) {
   const { result, pending, go } = useAction()
@@ -63,6 +63,21 @@ export function ProposeForm({
   const product = products.find((p) => p.id === productId)
   const existing = product && guide ? product.links[guide] : undefined
   const action = existing ? "update" : "add"
+  /* The line list is the chosen product's own ingredient lines (Catalogue → Edit product →
+     Ingredients). Lines the guide's own name rule fits are marked and listed first, and when none
+     fits the form says where to add one — 14 Dec 2026, after "why is there no fenugreek line?". */
+  const g = guides.find((x) => x.slug === guide)
+  const fits = (l: string) => {
+    if (!g) return false
+    try {
+      return new RegExp(g.match.source, g.match.flags).test(l)
+    } catch {
+      return false
+    }
+  }
+  const listing = g ? products.filter((p) => p.lines.some(fits)) : []
+  const lines = product ? [...product.lines.filter(fits), ...product.lines.filter((l) => !fits(l))] : []
+  const noFit = Boolean(product && g && !product.lines.some(fits))
 
   const pick = (pid: string, g: string) => {
     setProductId(pid)
@@ -93,6 +108,7 @@ export function ProposeForm({
               {p.title}
               {p.status !== "published" ? ` (${p.status})` : ""}
               {p.held ? " — on hold" : ""}
+              {g && p.lines.some(fits) ? ` — lists ${g.name}` : ""}
             </option>
           ))}
         </select>
@@ -113,13 +129,32 @@ export function ProposeForm({
         <span className={label}>Ingredient line on the product that carries the link</span>
         <select className={input} value={line} onChange={(e) => setLine(e.target.value)} disabled={disabled || !product}>
           <option value="">Choose…</option>
-          {product?.lines.map((l) => (
+          {lines.map((l) => (
             <option key={l} value={l}>
               {l}
+              {fits(l) ? ` ✓ ${g?.name}` : ""}
             </option>
           ))}
         </select>
+        <span className="block text-[11px] text-slate-500">These are the ingredients written on the product. To change them, edit the product in the Catalogue.</span>
       </label>
+      {g && !product && (
+        <p className="rounded-md bg-slate-50 px-3 py-2 text-[11px] text-slate-700 sm:col-span-2">
+          {listing.length
+            ? `Products that list ${g.name}: ${listing.map((p) => p.title).join(", ")}.`
+            : `No product lists ${g.name} yet. Add it to a product’s ingredients first (Catalogue → the product → Edit product → Ingredients), then come back here.`}
+        </p>
+      )}
+      {noFit && product && g && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-[11px] text-amber-900 sm:col-span-2">
+          {product.title} has no ingredient line for {g.name}, so there is nothing to link yet. If it contains it, add the line under{" "}
+          <a className="underline" href={`/pranajiva/catalogue/${product.id}`}>
+            Catalogue → {product.title} → Edit product → Ingredients
+          </a>
+          , save, then come back and draft the link.
+          {listing.length ? ` Products that already list it: ${listing.map((p) => p.title).join(", ")}.` : ""}
+        </p>
+      )}
       <fieldset className="space-y-1">
         <legend className={label}>Sizes that contain it</legend>
         <label className="flex items-center gap-2 text-xs">

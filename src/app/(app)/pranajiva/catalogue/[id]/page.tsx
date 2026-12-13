@@ -162,10 +162,12 @@ export default async function ProductPage({
               available={controlsMap !== null}
             />
             <fieldset disabled={Boolean(hold)} className="min-w-0 space-y-4">
+              {/* A draft's next step is publishing, so it leads; a live product keeps "take off" last. */}
+              {!live && <ArchivePanel product={product} />}
               <SizesPanel product={product} />
               <ImagesPanel product={product} />
               <PricePanel product={product} />
-              <ArchivePanel product={product} />
+              {live && <ArchivePanel product={product} />}
             </fieldset>
           </aside>
         </div>
