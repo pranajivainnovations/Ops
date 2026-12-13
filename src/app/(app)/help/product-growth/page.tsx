@@ -42,10 +42,17 @@ export default function ProductGrowthHandbookPage() {
         </p>
       </Section>
 
-      <Section title="Holds — read this before touching a product">
+      <Section title="How we release: ship, then measure">
         <p>
-          A <strong>hold</strong> freezes a product page while a change on it is being measured. Changing the page mid-measurement would
-          spoil the comparison. While a product is held:
+          The goal is to make PranaJiva easier to find and more helpful to customers. Ready, approved improvements go live in{" "}
+          <strong>meaningful batches</strong>, and we measure <em>after</em> release: the live site is always the starting point for the
+          next comparison. SEO and GEO evidence decides what to improve next. It is not a reason to keep a ready change off the site.
+        </p>
+        <p>
+          A <strong>hold</strong> freezes a product page or guide. It is the exception. Use one only for a documented{" "}
+          <strong>customer</strong>, <strong>accuracy</strong> or <strong>operational</strong> reason, for example a label being
+          corrected or stock that cannot be shipped. Write that reason in the hold itself, because it is what everyone sees. Never hold a
+          page only to keep a measurement clean. While a product is held:
         </p>
         <Bullets
           items={[
@@ -59,10 +66,11 @@ export default function ProductGrowthHandbookPage() {
             </span>,
           ]}
         />
-        <Callout tone="warn" title="Current holds (as of 13 December 2026)">
-          Herbal Body Ubtan, Beetroot Face Pack and the Multani Mitti guide are held until the owner’s review on{" "}
-          <strong>5 January 2027</strong>. Only the owner releases a hold. Do not work around one, for example by editing the same
-          content somewhere else.
+        <Callout tone="good" title="No holds are in place">
+          The measurement holds on Herbal Body Ubtan, Beetroot Face Pack, the Multani Mitti guide, the Natural Face Care ritual, the
+          homepage Knowledge section and /llms.txt were all released on 13 December 2026, together with the work that was waiting for
+          them. If a hold is ever placed, only the owner releases it. Do not work around one, for example by editing the same content
+          somewhere else.
         </Callout>
       </Section>
 
@@ -255,8 +263,8 @@ export default function ProductGrowthHandbookPage() {
           />
           <Callout tone="info" title="Messages you may see">
             <p>
-              <strong>“On a measurement hold: a draft will be refused.”</strong> The product or guide is held. Wait for the hold to be
-              released.
+              <strong>“On a measurement hold: a draft will be refused.”</strong> The product or guide is held. Read the hold’s reason,
+              and wait for it to be released.
             </p>
             <p>
               <strong>“This link changed after the draft was previewed.”</strong> Someone else changed it first. Refresh the preview
@@ -399,20 +407,21 @@ export default function ProductGrowthHandbookPage() {
           </Callout>
         </SubSection>
 
-        <SubSection title="Worked example — Beetroot Face Pack (as of 13 December 2026)">
+        <SubSection title="Worked example — Beetroot Face Pack (after the 13 December 2026 release)">
           <Bullets
             items={[
-              <span key="a">The banner shows the product is held until the 5 January review.</span>,
+              <span key="a">There is no hold banner: the product was released on 13 December.</span>,
               <span key="b">
-                Improvements <strong>#6</strong> and <strong>#7</strong> are <em>Live — measuring</em>, live since 8 December, with no
-                owner yet. Their 7-day comparison is due 16 December; that is the next checkpoint.
+                Improvements <strong>#6</strong> and <strong>#7</strong> are <em>Live — measuring</em>, live since 8 December. Their
+                7-day comparison is due 16 December. The 13 December release changed the page inside that window, so read those results as
+                “both changes together”, not as #6 or #7 alone.
               </span>,
               <span key="c">
-                The Multani Mitti link is <em>live both ways</em>. The Besan and Beetroot links are{" "}
-                <em>forward link deferred (product held); reverse link live</em>.
+                All three ingredient links (Multani Mitti, Besan, Beetroot) are <em>live both ways</em>.
               </span>,
               <span key="d">
-                Two packed-weight fixes and a GEO citation task are <em>Deferred</em> by the hold.
+                The packed-weight fixes and the GEO citation task are open work again (<em>Found — no owner yet</em>). Give them an
+                owner.
               </span>,
               <span key="e">
                 The two Merchant Center items show <em>Missing</em> evidence, because Merchant Center is not connected.
@@ -420,8 +429,8 @@ export default function ProductGrowthHandbookPage() {
             ]}
           />
           <p>
-            Reading it out loud: “Two changes are being measured and the first check is on the 16th. Page edits wait for the hold.
-            Merchant Center status is unknown, not fine.”
+            Reading it out loud: “Two earlier changes and the 13 December release are being measured together; the first check is on
+            the 16th. Three small fixes need an owner. Merchant Center status is unknown, not fine.”
           </p>
         </SubSection>
       </Section>
@@ -453,7 +462,8 @@ export default function ProductGrowthHandbookPage() {
         <Table
           head={["Question", "Answer"]}
           rows={[
-            ["Can I edit a held product “just a little”?", "No. Any change spoils the measurement. Add a readiness item with the change you want, so it is ready when the hold ends."],
+            ["Can I edit a held product “just a little”?", "No. A hold exists for a documented customer, accuracy or operational reason. Add a readiness item with the change you want, so it is ready when the hold ends."],
+            ["Should we hold a page so we can measure a change cleanly?", "No. Ship ready improvements in batches and measure after release. Several changes in one window are read together, and that is fine."],
             ["Visits went up after our change. Can I say it worked?", "Say what was observed: “after the change, visits to the page went from a to b”. Never claim the change caused it."],
             ["The workspace shows nothing for a source.", "Check the evidence-gaps count: an unreadable source is listed as missing, not left blank. If it says “No open work found in any source”, there is genuinely nothing open."],
             ["Why do I not see a Product growth button?", "It is only on pilot products for now (Beetroot Face Pack)."],

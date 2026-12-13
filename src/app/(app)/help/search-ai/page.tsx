@@ -137,8 +137,9 @@ export default function SearchAiStartPage() {
               click to start. Monthly and per-run caps cannot be overridden from a run.
             </span>,
             <span key="g">
-              <strong>A hold means hands off.</strong> Some product pages are frozen while a change is being measured. OPS refuses
-              edits to them, and their open work shows as <em>Deferred</em>. Holds are released only by an owner decision.
+              <strong>Ship, then measure.</strong> Ready, approved improvements go live in meaningful batches, and are measured after
+              release. A page is held only for a documented customer, accuracy or operational reason, never to keep a measurement clean.
+              While a page is held, OPS refuses edits to it and its open work shows as <em>Deferred</em>.
             </span>,
             <span key="h">
               <strong>Health claims need a person.</strong> Nothing goes on the site or into an answer that promises a treatment or a
@@ -212,7 +213,7 @@ export default function SearchAiStartPage() {
             items={[
               "why an N/A is not a zero, and why Google and Bing are never added together",
               "what freezes on approval, and what “retrospective” means",
-              "what a hold blocks, and why held work shows as Deferred",
+              "why we ship first and measure after, and when a hold is justified",
               "what the 7, 14 and 28-day comparisons compare, and why they never prove cause",
             ]}
           />
@@ -392,7 +393,7 @@ export default function SearchAiStartPage() {
             [<strong key="j">Retrospective</strong>, "A baseline rebuilt after the change went live, from data dated before it. Weaker evidence, and always labelled."],
             [<strong key="k">7 / 14 / 28-day comparison</strong>, "Equal periods before and after the go-live day, which itself is left out. Each freezes once Google’s final data is in."],
             [<strong key="l">Readiness item</strong>, "Anything missing, blocked or waiting on someone: a connection, a decision, a content gap. Has an owner, a due date and a next action."],
-            [<strong key="m">Hold</strong>, "A product page frozen while something is measured. Edits are refused and its work shows as Deferred until the hold is released."],
+            [<strong key="m">Hold</strong>, "A product page or guide frozen for a documented customer, accuracy or operational reason. Edits are refused and its work shows as Deferred until the owner releases it. None are in place since 13 Dec 2026."],
             [<strong key="n">Deferred</strong>, "Parked on purpose, with the reason shown (usually a hold). Not forgotten, and not failed."],
             [<strong key="o">Fact snapshot</strong>, "An approved, frozen copy of PranaJiva’s facts. AI answers are checked against a snapshot, never against the live list."],
             [<strong key="p">Share of voice</strong>, "PranaJiva’s mentions ÷ (PranaJiva’s + every approved competitor’s), counted per answer. Candidates are never in it."],

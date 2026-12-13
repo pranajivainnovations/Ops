@@ -67,6 +67,7 @@ export async function proposeLink(input: {
       by
     )
     const held = preview.held.length ? ` It changes a held page (${preview.held.join(", ")}), so it cannot be approved until that hold ends.` : ""
+    if (input.action === "remove") return `Removal proposed. The link stays in place until someone approves it.${held}`
     return `Draft saved: ${preview.pages.length} page${preview.pages.length === 1 ? "" : "s"} would change.${held}`
   })
 }

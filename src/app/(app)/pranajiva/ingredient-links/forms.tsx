@@ -209,7 +209,7 @@ export function LinkRowActions({
   return (
     <span className="inline-flex items-center gap-2">
       <button className={removed ? quiet : danger} disabled={disabled || pending} onClick={run}>
-        {removed ? "Draft restore" : "Draft removal"}
+        {removed ? "Draft restore" : "Propose link removal"}
       </button>
       <Said r={result} />
     </span>
