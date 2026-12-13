@@ -20,6 +20,8 @@ export interface CatalogueVariant {
   /** Paise. Null when the variant has no INR price, which is a product that cannot be bought. */
   pricePaise: number | null
   inventoryQuantity: number | null
+  /** False: stock is not tracked for this size. */
+  manageInventory: boolean
   /** Packed (shipping) weight in grams — Medusa's variant.weight. Net fill is in the size name. */
   weightGrams: number | null
 }
@@ -164,7 +166,7 @@ export async function getCatalogueProduct(id: string): Promise<CatalogueProduct 
   )
 
   const { rows: variants } = await db.query(
-    `SELECT pv.id, pv.title, pv.sku, pv.inventory_quantity, pv.weight,
+    `SELECT pv.id, pv.title, pv.sku, pv.inventory_quantity, pv.manage_inventory, pv.weight,
             (SELECT ma.amount
                FROM product_variant_money_amount pvma
                JOIN money_amount ma ON ma.id = pvma.money_amount_id
@@ -206,6 +208,7 @@ export async function getCatalogueProduct(id: string): Promise<CatalogueProduct 
       sku: v.sku,
       pricePaise: v.price_paise,
       inventoryQuantity: v.inventory_quantity,
+      manageInventory: v.manage_inventory !== false,
       weightGrams: typeof v.weight === "number" && v.weight > 0 ? v.weight : null,
     })),
     orderCount: orders[0]?.n ?? 0,

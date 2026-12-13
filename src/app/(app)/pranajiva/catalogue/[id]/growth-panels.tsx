@@ -4,7 +4,7 @@ import { useActionState } from "react"
 
 import type { CatalogueProduct } from "@/lib/pranajiva/catalogue"
 import { PRIORITIES, type Priority } from "@/lib/pranajiva/readiness"
-import { addSize, saveWeight, setPriority, type ActionResult } from "../actions"
+import { addSize, saveStock, saveWeight, setPriority, type ActionResult } from "../actions"
 
 const EMPTY: ActionResult = {}
 
@@ -107,6 +107,41 @@ function WeightForm({ productId, variant }: { productId: string; variant: Catalo
   )
 }
 
+/** Stock on hand for one size: the number the product page shows as "N available". */
+function StockForm({ productId, variant }: { productId: string; variant: CatalogueProduct["variants"][number] }) {
+  const [state, action, pending] = useActionState(saveStock, EMPTY)
+  const tracked = variant.manageInventory
+  const qty = variant.inventoryQuantity ?? 0
+  return (
+    <form action={action}>
+      <input type="hidden" name="productId" value={productId} />
+      <input type="hidden" name="variantId" value={variant.id} />
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1">
+          <span className="block text-[10px] text-slate-400">Stock available</span>
+          <input
+            name="stock"
+            inputMode="numeric"
+            required
+            defaultValue={tracked ? String(qty) : ""}
+            placeholder="e.g. 1000"
+            className={`${box} tabular-nums`}
+          />
+        </label>
+        <button type="submit" disabled={pending} className={`mb-0.5 ${button}`}>
+          Save
+        </button>
+      </div>
+      {(!tracked || qty <= 0) && (
+        <p className="mt-1 text-[10px] text-amber-700">
+          {tracked ? "0 in stock: the website shows Out of Stock." : "No stock set yet: the website shows Out of Stock until a number is saved."}
+        </p>
+      )}
+      <Result state={state} />
+    </form>
+  )
+}
+
 /**
  * Sizes: the packed weight of each, and a new size.
  *
@@ -119,7 +154,7 @@ export function SizesPanel({ product }: { product: CatalogueProduct }) {
 
   return (
     <section id="sizes" className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="text-sm font-bold text-slate-900">Sizes</h2>
+      <h2 className="text-sm font-bold text-slate-900">Sizes and stock</h2>
       <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
         Packed weight is the sealed parcel on the scale, not the net fill. The net fill goes in the
         size name, e.g. &ldquo;250 g Refill&rdquo;.
@@ -127,7 +162,10 @@ export function SizesPanel({ product }: { product: CatalogueProduct }) {
 
       <div className="mt-3 space-y-3">
         {product.variants.map((v) => (
-          <WeightForm key={v.id} productId={product.id} variant={v} />
+          <div key={v.id} className="space-y-1.5">
+            <WeightForm productId={product.id} variant={v} />
+            <StockForm productId={product.id} variant={v} />
+          </div>
         ))}
         {product.variants.length === 0 && (
           <p className="text-[11px] text-slate-500">This product has no sizes, so it cannot be bought.</p>

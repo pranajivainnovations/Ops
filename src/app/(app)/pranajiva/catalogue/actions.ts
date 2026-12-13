@@ -388,6 +388,26 @@ export async function saveWeight(_prev: ActionResult, formData: FormData): Promi
   return { ok: "Packed weight saved." }
 }
 
+/** Stock of one size (14 Dec 2026). Setting a number also turns stock tracking on for that size. */
+export async function saveStock(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireSession()
+
+  const productId = String(formData.get("productId") ?? "")
+  const variantId = String(formData.get("variantId") ?? "")
+  if (!variantId) return { error: "No size was submitted." }
+
+  const { error } = await callBackend("/ops/pranajiva/products", {
+    action: "setStock",
+    variantId,
+    stock: String(formData.get("stock") ?? "").replace(/[,\s]/g, ""),
+  })
+  if (error) return { error }
+
+  revalidatePath(BASE)
+  revalidatePath(`${BASE}/${productId}`)
+  return { ok: "Stock saved. The website shows it within about 5 minutes." }
+}
+
 /* ── Priority ───────────────────────────────────────────────────────────────────────────────── */
 
 /**
