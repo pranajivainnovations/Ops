@@ -4,7 +4,8 @@ import { notFound } from "next/navigation"
 import { loadOpsPeople } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
-import { ga4Status, loadAcquisition, loadConversions, loadExclusions, loadReconciliation } from "../../../ga4-actions"
+import { ga4Status, loadAcquisition, loadAttribution, loadConversions, loadExclusions, loadReconciliation } from "../../../ga4-actions"
+import OrdersBySource from "./orders-by-source"
 import { ExcludeOrderForm, RestoreOrder } from "../../../ga4-controls"
 import type { Coverage, LandingLinks, Sums } from "../../../ga4-types"
 import { Ga4ConsentNote } from "../../../ga4-consent-note"
@@ -80,7 +81,7 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
   if (!site) notFound()
   const base = `/seo/${site.slug}`
   const days = DAYS.includes(Number(sp.days) as (typeof DAYS)[number]) ? Number(sp.days) : 28
-  const [st, acq, conv, rec, exc] = await Promise.all([ga4Status(site.id), loadAcquisition(site.id, days), loadConversions(site.id, days), loadReconciliation(site.id, days), loadExclusions(site.id)])
+  const [st, acq, conv, rec, exc, attr] = await Promise.all([ga4Status(site.id), loadAcquisition(site.id, days), loadConversions(site.id, days), loadReconciliation(site.id, days), loadExclusions(site.id), loadAttribution(site.id, days)])
   const people = await loadOpsPeople((exc.data ?? []).flatMap((e) => [e.excludedBy, e.restoredBy])).catch(() => ({}) as Record<string, string>)
   const a = acq.data
   const c = conv.data
@@ -113,6 +114,8 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
           ))}
         </nav>
       </div>
+
+      <OrdersBySource view={attr.data} error={attr.error} />
 
       {state !== "ready" && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">

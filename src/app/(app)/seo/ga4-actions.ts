@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { getCurrentSession } from "@/lib/auth"
 import { callBackend } from "@/lib/backend"
 
-import type { AcquisitionView, ConversionsView, Exclusion, Ga4Check, Ga4StatusView, ReconciliationView } from "./ga4-types"
+import type { AcquisitionView, AttributionView, ConversionsView, Exclusion, Ga4Check, Ga4StatusView, ReconciliationView } from "./ga4-types"
 
 /**
  * Google Analytics 4 (read-only) and Business Impact, through the backend (/ops/seo). Nothing in GA4 is
@@ -97,4 +97,9 @@ export async function excludeTestOrder(siteId: string, displayId: number, reason
 export async function restoreTestOrder(siteId: string, exclusionId: string, note: string): Promise<Result> {
   const { error } = await seo({ action: "order_restore", siteId, exclusionId, note })
   return done(error, "Restored — it counts again. The exclusion and the restore are both kept.")
+}
+
+export async function loadAttribution(siteId: string, days: number): Promise<{ data?: AttributionView; error?: string }> {
+  const { data, error } = await seo<AttributionView>({ action: "attribution", siteId, days })
+  return error ? { error } : { data: data! }
 }

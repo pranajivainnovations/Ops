@@ -148,3 +148,24 @@ export interface Exclusion {
   restoreNote: string | null
   order: { status: string; method: string; payablePaise: number; placedAt: string } | null
 }
+
+/** Sprint 8 Phase E — OPS orders by source (backend services/orders/attribution.ts attributionView). */
+export interface AttributionMoney {
+  orders: number
+  placedPaise: number
+  collectedPaise: number
+  refundedPaise: number
+  netPaise: number
+  unknownCollection: number
+}
+export interface AttributionView {
+  rulesVersion: string
+  window: { from: string; to: string; timeZone: string }
+  total: AttributionMoney
+  cancelledOrders: number
+  excludedTests: number
+  bySource: Array<{ cls: string; label: string; provider: string | null } & AttributionMoney>
+  assists: Array<{ cls: string; label: string; provider: string | null; orders: number; placedPaise: number }>
+  coverage: { captured: number; noConsent: number; consentNoSource: number; noRecord: number; reconstructed: number; captureSince: string | null }
+  definitions: Record<string, string>
+}

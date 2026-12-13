@@ -15,7 +15,11 @@ import {
 import { SectionHeader } from "../../_components/section"
 import MoveButton from "../move-button"
 import AttentionPanel from "../attention-panel"
-import { getOrderAttention, LEVEL, STATE } from "@/lib/pranajiva/attention"
+import { getAttentionSettings, getOrderAttention, LEVEL, STATE } from "@/lib/pranajiva/attention"
+import { getCurrentSession } from "@/lib/auth"
+import { summarizePayments } from "@/lib/pranajiva/payments"
+import { loadPaymentEntries } from "@/lib/pranajiva/payments-data"
+import PaymentForms from "../payment-forms"
 
 export const dynamic = "force-dynamic"
 
@@ -54,6 +58,10 @@ export default async function PranajivaOrderPage({
   }
   const steps = nextSteps(order.status)
   const attention = await getOrderAttention(order.id)
+  const [entries, session, settings] = await Promise.all([loadPaymentEntries(order.id), getCurrentSession(), getAttentionSettings()])
+  const money = entries ? summarizePayments(order, entries) : null
+  const refundable = money ? (entries!.length ? money.netPaise : order.paymentStatus === "paid" ? order.payablePaise - money.refundedPaise : 0) : 0
+  const canRefund = Boolean(session?.email && settings?.cancelAllowedEmails.map((e) => e.toLowerCase()).includes(session.email.toLowerCase()))
   const remindAtLocal = attention?.remindAt
     ? new Date(new Date(attention.remindAt).getTime() + 330 * 60_000).toISOString().slice(0, 16)
     : ""
@@ -280,11 +288,42 @@ export default async function PranajivaOrderPage({
                 />
               )}
             </dl>
-            {order.paymentMethod === "cod" && order.paymentStatus === "awaiting" && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] leading-snug text-amber-900">
-                Marking this delivered also records {rupees(order.payablePaise)} as collected. Do it
-                when the money is in hand, not when the parcel leaves.
-              </p>
+            {money === null ? (
+              <p className="mt-2 text-[11px] text-slate-500">Payment entries are not available on this server yet (migration not applied).</p>
+            ) : (
+              <>
+                <dl className="mt-3 space-y-1 border-t border-slate-100 pt-2 text-xs">
+                  <Pair label="Placed" value={rupees(money.placedPaise)} />
+                  <Pair label="Gross collected" value={money.unknown ? <span className="text-slate-500">Unknown — no verified record</span> : rupees(money.collectedPaise)} />
+                  <Pair label="Refunds" value={rupees(money.refundedPaise)} />
+                  <Pair label="Net collected" value={money.unknown ? <span className="text-slate-500">Unknown</span> : <b>{rupees(money.netPaise)}</b>} />
+                  {money.duePaise !== null && money.duePaise > 0 && order.status !== "cancelled" && <Pair label="Still to collect" value={rupees(money.duePaise)} />}
+                </dl>
+                {entries!.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {entries!.map((e, i) => (
+                      <li key={i} className="text-[11px] leading-snug text-slate-600">
+                        {e.kind === "collection" ? "Collected" : "Refunded"} {rupees(e.amountPaise)} on {e.occurredOn} · {e.method}
+                        {e.note ? ` · ${e.note}` : ""}
+                        <span className="block text-[10px] text-slate-400">recorded by {e.recordedBy}, {ist(e.recordedAt)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {order.paymentMethod === "cod" && order.status !== "cancelled" && money.duePaise ? (
+                  <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] leading-snug text-amber-900">
+                    Delivery and payment are recorded separately: marking delivered does not record the cash. Record what was actually collected, and when.
+                  </p>
+                ) : null}
+                <PaymentForms
+                  orderId={order.id}
+                  cod={order.paymentMethod === "cod" && order.status !== "cancelled"}
+                  duePaise={money.duePaise ?? 0}
+                  refundablePaise={Math.max(0, refundable)}
+                  canRefund={canRefund}
+                  orderDay={new Date(new Date(order.createdAt).getTime() + 330 * 60_000).toISOString().slice(0, 10)}
+                />
+              </>
             )}
           </Panel>
 
