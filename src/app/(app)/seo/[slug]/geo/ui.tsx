@@ -1,5 +1,3 @@
-import Link from "next/link"
-
 import { MARKET_LABEL, type BrandEntity, type Market, type RequestState, type RunStatus } from "@/lib/geo"
 
 import type { Metrics, Rate, RunCosts } from "./actions"
@@ -7,50 +5,6 @@ import type { Metrics, Rate, RunCosts } from "./actions"
 /** Display pieces shared by the GEO screens. Server-safe (no hooks). */
 
 export const usd = (v: number | null | undefined) => (v == null ? "—" : `$${v.toFixed(Math.abs(v) < 1 ? 4 : 2)}`)
-
-export function GeoNav({
-  base,
-  active,
-}: {
-  base: string
-  active: "overview" | "readiness" | "impact" | "keywords" | "trends" | "schedule" | "accuracy" | "compare" | "competitors" | "sources" | "facts" | "opportunities" | "topics" | "report" | "questions" | "settings" | "run" | "answer"
-}) {
-  const tabs: Array<[typeof active, string, string]> = [
-    ["overview", "Overview & runs", `${base}/geo`],
-    ["readiness", "Readiness", `${base}/geo/readiness`],
-    ["impact", "Business Impact", `${base}/geo/impact`],
-    ["keywords", "Keywords", `${base}/geo/keywords`],
-    ["trends", "Trends", `${base}/geo/trends`],
-    ["schedule", "Schedule", `${base}/geo/schedule`],
-    ["compare", "Compare", `${base}/geo/compare`],
-    ["competitors", "Competitors", `${base}/geo/competitors`],
-    ["sources", "Sources", `${base}/geo/sources`],
-    ["facts", "Fact review", `${base}/geo/facts`],
-    ["opportunities", "Opportunities", `${base}/geo/opportunities`],
-    ["topics", "Topics", `${base}/geo/topics`],
-    ["report", "Weekly report", `${base}/geo/report`],
-    ["questions", "Questions", `${base}/geo/questions`],
-    ["settings", "Settings", `${base}/geo/settings`],
-  ]
-  return (
-    <nav className="flex flex-wrap items-center gap-2" aria-label="GEO sections">
-      <Link href={base} className="mr-2 text-xs font-semibold text-slate-500 hover:text-slate-800">
-        ← SEO health
-      </Link>
-      {tabs.map(([k, label, href]) => (
-        <Link
-          key={k}
-          href={href}
-          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-            k === active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-          }`}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
-  )
-}
 
 const RUN: Record<RunStatus, [string, string]> = {
   queued: ["Queued", "bg-slate-100 text-slate-700 ring-slate-200"],

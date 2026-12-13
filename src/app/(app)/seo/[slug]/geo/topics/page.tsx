@@ -10,7 +10,6 @@ import { geoOpportunities } from "../intel-actions"
 import { Chip } from "../intel-ui"
 import { geoCoverage } from "../report-actions"
 import type { CoverageClass, QuestionCoverage } from "../report-types"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -109,7 +108,6 @@ export default async function GeoTopicsPage({ params }: { params: Promise<{ slug
   const strip = (u: string) => u.replace(site.baseUrl.replace(/\/$/, ""), "") || "/"
   return (
     <div className="space-y-5">
-      <GeoNav base={base} active="topics" />
       <div>
         <h2 className="text-sm font-bold text-slate-900">Topics — questions, searches and pages</h2>
         <p className="max-w-4xl text-xs text-slate-500">

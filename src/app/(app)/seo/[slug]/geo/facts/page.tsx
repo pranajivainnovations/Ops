@@ -8,7 +8,6 @@ import { geoClaims, geoFacts } from "../intel-actions"
 import { ClaimReview, FactForm, FactsToolbar } from "../intel-controls"
 import type { ClaimRow, FactRow } from "../intel-types"
 import { AnswerLink, Chip, SafeLink, ScopeLine } from "../intel-ui"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -136,7 +135,6 @@ export default async function GeoFactsPage({ params, searchParams }: { params: P
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="facts" />
       {(fr.error || cr.error) && <p className="text-xs text-rose-700">{fr.error ?? cr.error}</p>}
 
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">

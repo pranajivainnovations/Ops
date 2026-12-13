@@ -13,7 +13,6 @@ import type { InterventionsView } from "../intervention-types"
 import { SOURCE_LABEL } from "../intel-labels"
 import type { Opportunity } from "../intel-types"
 import { AnswerLink, Chip, SafeLink } from "../intel-ui"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -240,7 +239,6 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
   const res = await geoOpportunities(site.id)
   const iv = await geoInterventions(site.id)
   const byOpp = iv.data?.byOpportunity ?? {}
-  const openIvs = (iv.data?.interventions ?? []).filter((i) => i.status !== "closed").length
   const all = res.opportunities ?? []
   const shown = all.filter((o) => (status ? o.status === status : o.status === "proposed" || o.status === "approved"))
   const people = await loadOpsPeople(all.map((o) => o.decidedBy))
@@ -255,13 +253,6 @@ export default async function GeoOpportunitiesPage({ params, searchParams }: { p
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="opportunities" />
-      <nav className="flex flex-wrap gap-2 text-xs" aria-label="Opportunities and improvements">
-        <span className="rounded-full border border-slate-900 bg-slate-900 px-3 py-1 font-semibold text-white">Opportunities</span>
-        <Link href={`${base}/geo/opportunities/improvements`} className="rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-600">
-          Improvements ({iv.error ? "not loaded" : openIvs})
-        </Link>
-      </nav>
       {/* A failed load is never drawn as an empty list: no zero counts, no "No tasks yet". */}
       {res.error ? (
         <div role="alert" className="space-y-1 rounded-xl border border-rose-200 bg-rose-50 p-5 text-xs text-rose-800">

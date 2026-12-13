@@ -66,6 +66,8 @@ interface Brand {
   initials: string
   /** Full class string — Tailwind cannot see an interpolated one. */
   logo: string
+  /** Paths outside /<key> that also belong to this brand. */
+  claims?: string[]
   groups: NavGroup[]
 }
 
@@ -162,22 +164,21 @@ const BRANDS: Brand[] = [
     home: "/pranajiva",
     initials: "PJ",
     logo: "bg-gradient-to-br from-emerald-500 to-teal-600",
+    /* PranaJiva Search & AI lives at /seo/pranajiva; claiming it keeps this menu in place there. */
+    claims: ["/seo/pranajiva"],
     groups: [
       {
-        /* Running the shop comes before the research that feeds it: an order waiting to go out is
-           the only thing on this brand with a clock on it. */
+        /* Grouped by job (13 Dec 2026): running the shop, the products, the writing, then being found.
+           Running the shop comes first: an order waiting to go out is the only thing here with a clock on it. */
         label: "Shop",
         accent: "emerald",
         items: [
           { href: "/pranajiva/orders", label: "Orders", icon: "receipt" },
-          /* Beside orders because it is the same job — an address, and something to put in an
-             envelope. It is also the only inbox these requests have: nothing in this stack can
-             email anyone when one arrives. */
+          /* Beside orders because it is the same job — an address, and something to put in an envelope. */
           { href: "/pranajiva/samples", label: "Free samples", icon: "tag" },
           { href: "/pranajiva/sample-campaigns", label: "Sample campaigns", icon: "tag" },
           /* Return address, UPI payee and inserts for the printed dispatch kit. */
           { href: "/pranajiva/print-kit", label: "Print kit", icon: "printer" },
-          { href: "/pranajiva/ingredient-links", label: "Ingredient links", icon: "leaf" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */
           { href: "/pranajiva/subscribers", label: "Email sign-ups", icon: "message" },
           /* pranajiva.in/tracker usage. Counts only — the health data is encrypted and private. */
@@ -187,21 +188,40 @@ const BRANDS: Brand[] = [
         ],
       },
       {
-        label: "Knowledge base",
-        accent: "emerald",
+        label: "Products",
+        accent: "teal",
         items: [
-          { href: "/pranajiva", label: "Overview", icon: "leaf", exact: true },
-          { href: "/pranajiva/run-card", label: "Running a topic", icon: "docs" },
-          { href: "/pranajiva/content", label: "Content pipeline", icon: "docs" },
-          // The Sanity Studio for pranajiva.in/knowledge — where the pipeline above ends up.
-          { href: "/pranajiva/knowledge", label: "Knowledge articles", icon: "docs" },
-          { href: "/pranajiva/formulas", label: "Formulas", icon: "flask" },
-          { href: "/pranajiva/topics", label: "Content topics", icon: "docs" },
-          // The live catalogue. Next to "Product concepts" on purpose and named differently from
-          // it: that one is eighteen research concepts from Drive, this is what is on the site.
+          // The live catalogue: what is on pranajiva.in.
           { href: "/pranajiva/catalogue", label: "Catalogue", icon: "tag" },
-          { href: "/pranajiva/products", label: "Product concepts", icon: "tag" },
+          { href: "/pranajiva/ingredient-links", label: "Ingredient links", icon: "leaf" },
+          { href: "/pranajiva/formulas", label: "Formulas", icon: "flask" },
+          // Eighteen research concepts from Drive — not what is on the site.
+          { href: "/pranajiva/products", label: "Product ideas", icon: "tag" },
+        ],
+      },
+      {
+        label: "Content",
+        accent: "amber",
+        items: [
+          // The Knowledge editor (Sanity Studio in OPS) for pranajiva.in/knowledge.
+          { href: "/pranajiva/knowledge", label: "Write articles", icon: "docs" },
+          { href: "/pranajiva/content", label: "Content pipeline", icon: "docs" },
+          { href: "/pranajiva/topics", label: "Content topics", icon: "docs" },
+          { href: "/pranajiva/run-card", label: "Running a topic", icon: "docs" },
+          { href: "/pranajiva", label: "Knowledge base overview", icon: "leaf", exact: true },
           { href: "/pranajiva/documents", label: "All documents", icon: "database" },
+        ],
+      },
+      {
+        label: "Search & AI",
+        accent: "violet",
+        items: [
+          { href: "/seo/pranajiva/start", label: "Start here", icon: "search" },
+          { href: "/seo/pranajiva/geo/readiness", label: "To-do list", icon: "check" },
+          { href: "/seo/pranajiva/geo/opportunities/improvements", label: "Improvements", icon: "rocket" },
+          { href: "/seo/pranajiva/geo/impact", label: "Business impact", icon: "receipt" },
+          { href: "/seo/pranajiva/geo", label: "AI answers", icon: "message", exact: true },
+          { href: "/seo/pranajiva", label: "Google & Bing", icon: "search", exact: true },
         ],
       },
     ],
@@ -298,7 +318,9 @@ const HELP_ITEM: NavItem = { href: "/help", label: "Handbook", icon: "help" }
 /** The brand a path belongs to. Anything not claimed by a brand's prefix is CrossFriend's. */
 function brandForPath(pathname: string): Brand {
   const match = BRANDS.find(
-    (brand) => brand.key !== "crossfriend" && pathname.startsWith(`/${brand.key}`)
+    (brand) =>
+      brand.key !== "crossfriend" &&
+      (pathname.startsWith(`/${brand.key}`) || (brand.claims ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`)))
   )
   return match ?? BRANDS[0]
 }

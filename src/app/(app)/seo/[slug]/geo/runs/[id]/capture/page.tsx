@@ -5,7 +5,6 @@ import { APP_LABEL, geoReady, loadGeoRun } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { CaptureForm, CaptureNoAnswer } from "../../../controls"
-import { GeoNav } from "../../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -25,7 +24,6 @@ export default async function GeoCapturePage({ params, searchParams }: { params:
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="run" />
       <section className="max-w-4xl space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
         <Link href={`${base}/geo/runs/${id}`} className="text-[11px] font-semibold text-slate-500 underline">
           ← the capture session

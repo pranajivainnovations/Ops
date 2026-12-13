@@ -75,25 +75,33 @@ export default function GeoHandbookPage() {
         </Callout>
       </Section>
 
-      <Section title="The tabs at a glance">
+      <Section title="The screens at a glance">
+        <p>
+          Since 13 December 2026 the screens sit under five headings at the top of every Search &amp; AI page: <strong>Start here</strong>,{" "}
+          <strong>To do</strong>, <strong>Results</strong>, <strong>Google &amp; Bing</strong> and <strong>Setup</strong>. Old names are in
+          brackets. Every screen also says, in one line at the top, what it shows and what to do there.
+        </p>
         <Table
-          head={["Tab", "Open it to…"]}
+          head={["Heading → screen", "Open it to…"]}
           rows={[
-            [<L key="a" href={GEO}>Overview &amp; runs</L>, "See the latest weekly result, this month’s spend, and every run. Start a run or a capture session."],
-            [<L key="b" href={`${GEO}/readiness`}>Readiness</L>, "See everything missing, blocked or waiting on someone. Explained in Product growth."],
-            [<L key="c" href={`${GEO}/impact`}>Business Impact</L>, "See visits from Google Analytics beside orders from OPS. Explained in Product growth."],
-            [<L key="d" href={`${GEO}/keywords`}>Keywords</L>, "See what people searched when PranaJiva appeared on Google and Bing, and which page answers it."],
-            [<L key="e" href={`${GEO}/trends`}>Trends</L>, "Follow the official weekly numbers per engine, week by week."],
-            [<L key="f" href={`${GEO}/schedule`}>Schedule</L>, "See when the next weekly run is due and what it will hold from the budget."],
-            [<L key="g" href={`${GEO}/compare`}>Compare</L>, "Put the latest run of each engine side by side."],
-            [<L key="h" href={`${GEO}/competitors`}>Competitors</L>, "See which brands the answers name, approve competitors to measure, and see share of voice."],
-            [<L key="i" href={`${GEO}/sources`}>Sources</L>, "See which websites the engines cite, our external presence, content mapping and outside work."],
-            [<L key="j" href={`${GEO}/facts`}>Fact review</L>, "Keep PranaJiva’s facts, approve a snapshot, and review claims that conflict with it."],
-            [<L key="k" href={`${GEO}/opportunities`}>Opportunities</L>, "Read the tasks the analysis found, and turn them into improvements."],
-            [<L key="l" href={`${GEO}/topics`}>Topics</L>, "For each question: what engines searched for, matching Google/Bing searches, and our best page."],
-            [<L key="m" href={`${GEO}/report`}>Weekly report</L>, "Read one summary of the week, and freeze it as a record. It can take about a minute to load."],
-            [<L key="n" href={`${GEO}/questions`}>Questions</L>, "See the question bank and add a question."],
-            [<L key="o" href={`${GEO}/settings`}>Settings</L>, "Manage engine keys, enter provider bills, and switch the optional AI extraction."],
+            [<L key="s" href="/seo/pranajiva/start">Start here</L>, "See what needs you, how we are doing (Google, Bing, AI answers, site problems) and what changed lately."],
+            [<L key="b" href={`${GEO}/readiness`}>To do → To-do list (Readiness)</L>, "See everything missing, waiting on someone or needing a decision. Explained in Product growth."],
+            [<L key="k" href={`${GEO}/opportunities`}>To do → Ideas (Opportunities)</L>, "Read the tasks the analysis found, and turn them into improvements."],
+            [<L key="k2" href={`${GEO}/opportunities/improvements`}>To do → Improvements</L>, "Follow each change from idea to measured result. Explained in Product growth."],
+            [<L key="j" href={`${GEO}/facts`}>To do → Check facts about us (Fact review)</L>, "Keep PranaJiva’s facts, approve a snapshot, and review claims that conflict with it."],
+            [<L key="c" href={`${GEO}/impact`}>Results → Business impact</L>, "See visits from Google Analytics beside orders from OPS. Explained in Product growth."],
+            [<L key="a" href={GEO}>Results → AI answers (Overview &amp; runs)</L>, "See the latest weekly result, this month’s spend, and every run. Start a run or a capture session."],
+            [<L key="e" href={`${GEO}/trends`}>Results → Trends</L>, "Follow the official weekly numbers per engine, week by week."],
+            [<L key="g" href={`${GEO}/compare`}>Results → Compare AI engines (Compare)</L>, "Put the latest run of each engine side by side."],
+            [<L key="h" href={`${GEO}/competitors`}>Results → Competitors</L>, "See which brands the answers name, approve competitors to measure, and see share of voice."],
+            [<L key="d" href={`${GEO}/keywords`}>Results → Keywords</L>, "See what people searched when PranaJiva appeared on Google and Bing, and which page answers it."],
+            [<L key="l" href={`${GEO}/topics`}>Results → Topics</L>, "For each question: what engines searched for, matching Google/Bing searches, and our best page."],
+            [<L key="i" href={`${GEO}/sources`}>Results → Who AI cites (Sources)</L>, "See which websites the engines cite, our external presence, content mapping and outside work."],
+            [<L key="m" href={`${GEO}/report`}>Results → Weekly report</L>, "Read one summary of the week, and freeze it as a record. It can take about a minute to load."],
+            [<L key="w" href="/seo/pranajiva">Google &amp; Bing → Problems to fix, Pages, Search traffic, AI crawlers, Pages to refresh, Sent to search engines</L>, "The daily site check and search numbers. Explained in Search & AI — start here."],
+            [<L key="n" href={`${GEO}/questions`}>Setup → Questions we ask AI (Questions)</L>, "See the question bank and add a question."],
+            [<L key="f" href={`${GEO}/schedule`}>Setup → Weekly AI check (Schedule)</L>, "See when the next weekly run is due and what it will hold from the budget."],
+            [<L key="o" href={`${GEO}/settings`}>Setup → AI check settings (Settings)</L>, "Manage engine keys, enter provider bills, and switch the optional AI extraction."],
           ]}
         />
       </Section>
@@ -265,7 +273,7 @@ export default function GeoHandbookPage() {
         </Callout>
       </Section>
 
-      <Section title="Fact review">
+      <Section title="Check facts about us">
         <p>
           The list of PranaJiva’s facts (company, products, ingredients, prices, history) that answers are checked against. Answers are
           checked against the latest <strong>approved snapshot</strong>, never the live list, so editing a fact cannot change an earlier

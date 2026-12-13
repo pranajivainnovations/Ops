@@ -16,7 +16,6 @@ import { geoPresences } from "../../../presence-actions"
 import { BaselineButton, DetailsForm, FreezeWindow, LinksPanel, ScopeForm, StatusActions, type Candidate } from "../../../intervention-controls"
 import { ACTION_LABEL, STATUS_LABEL, ivRef } from "../../../intervention-labels"
 import type { Checks, CheckState, ImpactView, ImpactWindow, Intervention, InterventionEvent, Label, LinkedOpportunity, Rate, SearchSource, Snapshot } from "../../../intervention-types"
-import { GeoNav } from "../../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -557,7 +556,6 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
   if (!res.data) {
     return (
       <div className="space-y-6 p-6">
-        <GeoNav base={base} active="opportunities" />
         <p className="text-xs text-rose-700">{res.error ?? "Not found."}</p>
       </div>
     )
@@ -590,7 +588,6 @@ export default async function ImprovementPage({ params }: { params: Promise<{ sl
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="opportunities" />
       <section className={section}>
         <Link href={`${base}/geo/opportunities/improvements`} className="text-[11px] font-semibold text-slate-500 underline">
           ← Improvements

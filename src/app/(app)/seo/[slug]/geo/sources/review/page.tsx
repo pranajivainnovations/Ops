@@ -9,7 +9,6 @@ import { SourceLabelSelect } from "../../intel-controls"
 import { AFFILIATION_LABEL, SOURCE_LABEL } from "../../intel-labels"
 import type { ReviewRow } from "../../intel-types"
 import { AnswerLink, Chip } from "../../intel-ui"
-import { GeoNav } from "../../ui"
 import { SourcesTabs } from "../tabs"
 
 export const dynamic = "force-dynamic"
@@ -90,7 +89,6 @@ export default async function SourceReviewPage({ params }: { params: Promise<{ s
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="sources" />
       <SourcesTabs base={base} active="review" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       {d && (

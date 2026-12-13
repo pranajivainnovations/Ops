@@ -108,7 +108,7 @@ export default function VisibilityPanel({
               <p className="mt-1 text-[10px] text-slate-500">
                 Paid run. Nothing is spent from this page — review and start it on{" "}
                 <Link href={`/seo/${siteSlug}/geo/runs`} className="underline underline-offset-2">
-                  GEO → Runs
+                  Search & AI → AI answers
                 </Link>
                 , where the confirm step and the monthly and per-run caps apply.
               </p>

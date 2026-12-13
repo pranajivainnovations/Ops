@@ -10,8 +10,7 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 import { Chip } from "../intel-ui"
 import { geoReadiness } from "../readiness-actions"
 import { AddReadiness, EditReadiness, ReadinessHistory } from "../readiness-controls"
-import type { ReadinessItem, ReadinessStatus } from "../readiness-types"
-import { GeoNav } from "../ui"
+import { READINESS_LABEL, TODO_GROUPS, sortTodo, todoGroup, type ReadinessItem, type ReadinessStatus } from "../readiness-types"
 
 export const dynamic = "force-dynamic"
 
@@ -30,16 +29,9 @@ const TONE: Record<ReadinessStatus, "slate" | "emerald" | "amber" | "rose" | "sk
   unknown: "sky",
   completed: "emerald",
 }
-const LABEL: Record<ReadinessStatus, string> = {
-  blocked: "Blocked",
-  pending: "Pending",
-  unknown: "Unknown",
-  in_progress: "In progress",
-  scheduled: "Scheduled",
-  deferred: "Deferred",
-  completed: "Completed",
-}
-const ORDER: ReadinessStatus[] = ["blocked", "pending", "unknown", "in_progress", "scheduled", "deferred", "completed"]
+const LABEL = READINESS_LABEL
+/** Same order as the list below: actionable first, then waiting, planned, can't check, parked, done. */
+const ORDER: ReadinessStatus[] = ["pending", "in_progress", "blocked", "scheduled", "unknown", "deferred", "completed"]
 
 const linkOf = (base: string, l: string | null) => (!l ? null : l.startsWith("/") ? l : l.startsWith("?") ? `${base}${l}` : `${base}/${l}`)
 const date = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
@@ -73,18 +65,21 @@ export default async function ReadinessPage({ params, searchParams }: { params: 
     const s = q.toString()
     return `${base}/geo/readiness${s ? `?${s}` : ""}`
   }
-  const items = (d?.items ?? []).filter(
-    (i) => (!filter.area || i.area === filter.area) && (!filter.priority || String(i.priority) === filter.priority) && (!filter.status || i.status === filter.status)
+  const items = sortTodo(
+    (d?.items ?? []).filter(
+      (i) => (!filter.area || i.area === filter.area) && (!filter.priority || String(i.priority) === filter.priority) && (!filter.status || i.status === filter.status)
+    )
   )
+  const groups = TODO_GROUPS.map((g) => ({ ...g, rows: items.filter((i) => todoGroup(i) === g.key) })).filter((g) => g.rows.length)
   const pill = (on: boolean) => `rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`
 
   return (
     <div className="space-y-5 p-6">
-      <GeoNav base={base} active="readiness" />
       <div>
-        <h2 className="text-sm font-bold text-slate-900">Readiness &amp; pending actions</h2>
+        <h2 className="text-sm font-bold text-slate-900">To-do list</h2>
         <p className="text-xs text-slate-500">
-          Everything missing, blocked or waiting on someone, in one list. Most statuses are worked out from the screen each item links to; the rest are kept by people. Every change is kept in
+          Decisions come first, then what can be done now — each with its next step. After that: what is waiting on someone, planned, can’t be checked yet, parked
+          and done. Most statuses are worked out from the screen each item links to; the rest are kept by people. Every change is kept in
           its history.
         </p>
       </div>
@@ -92,7 +87,7 @@ export default async function ReadinessPage({ params, searchParams }: { params: 
       {gaps && (
         <p className={`rounded-lg border px-3 py-2 text-[11px] ${gaps.checked ? "border-slate-200 bg-slate-50 text-slate-600" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
           {gaps.note} Content gaps are in the <b>Content</b> area: missing guides, ingredients without links, and live pages that differ from the approved links.
-          Held pages show as deferred; pages the last crawl did not cover show as unknown.
+          Held pages show as parked; pages the last crawl did not cover show as can’t check yet.
         </p>
       )}
       {d && (
@@ -129,12 +124,19 @@ export default async function ReadinessPage({ params, searchParams }: { params: 
             )}
           </div>
 
-          <section className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-            {items.map((i) => (
-              <Row key={i.id} i={i} base={base} siteId={site.id} people={people} />
-            ))}
-            {!items.length && <p className="p-4 text-xs text-slate-500">Nothing matches these filters.</p>}
-          </section>
+          {groups.map((g) => (
+            <section key={g.key} className="space-y-1.5">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                {g.label} <span className="font-semibold text-slate-400">{g.rows.length}</span>
+              </h3>
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                {g.rows.map((i) => (
+                  <Row key={i.id} i={i} base={base} siteId={site.id} people={people} />
+                ))}
+              </div>
+            </section>
+          ))}
+          {!items.length && <p className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-500">Nothing matches these filters.</p>}
           <AddReadiness siteId={site.id} people={people} />
         </>
       )}
@@ -158,12 +160,20 @@ function Row({ i, base, siteId, people }: { i: ReadinessItem; base: string; site
           </Link>
         )}
       </div>
+      {i.status !== "completed" &&
+        (i.nextAction ? (
+          <p className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-950">
+            <b>Next step:</b> {i.nextAction}
+          </p>
+        ) : (
+          <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            <b>No next step yet</b> — add one under Edit details.
+          </p>
+        ))}
       <p className="text-xs text-slate-700">
         {i.statusDetail ?? "—"} <span className="text-slate-400">· since {since(i.statusSince)}</span>
       </p>
       <p className="text-[11px] text-slate-600">
-        <b>Next:</b> {i.nextAction ?? "—"}
-        {" · "}
         <b>Owner:</b> {i.owner?.name ?? "not assigned"}
         {" · "}
         <b>Due:</b> {i.dueOn ? <span className={i.overdue ? "font-semibold text-rose-700" : ""}>{date(i.dueOn)}{i.overdue ? " (overdue)" : ""}</span> : "—"}

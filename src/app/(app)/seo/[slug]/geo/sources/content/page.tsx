@@ -9,7 +9,6 @@ import { geoDistribution } from "../../authority-actions"
 import { AcceptSuggestion, LinkAsset, ProposeIdea, Unlink } from "../../authority-controls"
 import type { ContentAsset } from "../../authority-types"
 import { Chip, SafeLink } from "../../intel-ui"
-import { GeoNav } from "../../ui"
 import { SourcesTabs } from "../tabs"
 
 export const dynamic = "force-dynamic"
@@ -56,7 +55,6 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="sources" />
       <SourcesTabs base={base} active="content" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       {d && (

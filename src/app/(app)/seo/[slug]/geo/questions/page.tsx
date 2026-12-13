@@ -4,7 +4,6 @@ import { geoReady, loadGeoPrompts } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { AddPrompt, PromptEditor } from "../controls"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -14,7 +13,6 @@ export default async function GeoQuestions({ params }: { params: Promise<{ slug:
   const { slug } = await params
   const site = await loadSite(slug)
   if (!site) notFound()
-  const base = `/seo/${site.slug}`
   const prompts = await loadGeoPrompts(site.id)
   const prefix = prompts[0]?.key.split("-")[0] ?? site.slug.slice(0, 2).toUpperCase()
   const next = `${prefix}-${String(prompts.reduce((m, p) => Math.max(m, Number(p.key.split("-")[1]) || 0), 0) + 1).padStart(2, "0")}`
@@ -23,7 +21,6 @@ export default async function GeoQuestions({ params }: { params: Promise<{ slug:
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="questions" />
       <p className="max-w-3xl text-xs text-slate-600">
         {active} active questions — {branded} name {site.name}, {active - branded} do not. Non-branded questions are the real test: they are sent exactly as written, with nothing
         about {site.name} or its competitors added.

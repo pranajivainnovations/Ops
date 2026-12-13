@@ -6,7 +6,7 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { when } from "../../../ui"
 import { geoCompare, type CompareColumn, type Metrics, type Rate } from "../actions"
-import { GeoNav, RateValue, ReconChip, usd } from "../ui"
+import { RateValue, ReconChip, usd } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -199,7 +199,6 @@ export default async function GeoComparePage({ params }: { params: Promise<{ slu
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="compare" />
       <section className="max-w-3xl space-y-1 text-xs text-slate-600">
         <h2 className="text-sm font-bold text-slate-900">Compare engines — {site.name}</h2>
         <p>

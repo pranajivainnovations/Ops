@@ -41,7 +41,7 @@ function FindingCard({ f, site }: { f: FindingRow; site: SiteRow }) {
             <Chip tone={sev.chip}>{sev.label}</Chip>
             <Chip tone="bg-white text-slate-500 ring-slate-200">{CATEGORY_LABEL[f.category] ?? f.category}</Chip>
             {f.isNew && !f.muted && <Chip tone="bg-rose-500 text-white ring-rose-500">New</Chip>}
-            {f.muted && <Chip tone="bg-slate-100 text-slate-600 ring-slate-200">Muted</Chip>}
+            {f.muted && <Chip tone="bg-slate-100 text-slate-600 ring-slate-200">Ignored on purpose</Chip>}
           </div>
           <h3 className="mt-2 text-sm font-semibold text-slate-900">{f.title}</h3>
           {f.detail && <p className="mt-1 text-xs text-slate-600">{f.detail}</p>}
@@ -51,7 +51,7 @@ function FindingCard({ f, site }: { f: FindingRow; site: SiteRow }) {
               {f.fix}
             </p>
           )}
-          {f.muted?.note && <p className="mt-2 text-[11px] text-slate-500">Muted because: {f.muted.note}</p>}
+          {f.muted?.note && <p className="mt-2 text-[11px] text-slate-500">Ignored because: {f.muted.note}</p>}
         </div>
         <span className="shrink-0 text-right text-[10px] text-slate-400">First seen {when(f.firstSeenAt)}</span>
       </div>
@@ -111,16 +111,6 @@ export default async function SiteReport({
     return s ? `${base}?${s}` : base
   }
 
-  const views: Array<[View, string]> = [
-    ["problems", "Problems"],
-    ["pages", "Pages"],
-    ["search", "Search performance"],
-    ["crawlers", "AI crawlers"],
-    ["freshness", "Freshness"],
-    ["indexnow", "IndexNow"],
-    ["settings", "Settings"],
-    ["history", "History"],
-  ]
 
   return (
     <div className="space-y-6 p-6">
@@ -163,22 +153,6 @@ export default async function SiteReport({
           )}
         </div>
       </section>
-
-      <nav className="flex flex-wrap gap-2" aria-label="Report views">
-        {views.map(([v, label]) => (
-          <Link
-            key={v}
-            href={v === "problems" ? base : `${base}?view=${v}`}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${v === view ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
-          >
-            {label}
-          </Link>
-        ))}
-        <Link href={`${base}/geo`} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:border-slate-300">
-          GEO →
-        </Link>
-      </nav>
-
       {view === "problems" && <Problems site={site} sev={sp.sev} cat={sp.cat} q={q} />}
       {view === "pages" && <Pages site={site} />}
       {view === "search" && <SearchPerformance site={site} />}
@@ -250,7 +224,7 @@ async function Problems({ site, sev, cat, q }: { site: SiteRow; sev?: string; ca
 
       {muted.length > 0 && (
         <section className="space-y-3">
-          <h3 className="text-xs font-bold text-slate-700">Muted ({muted.length}) — accepted, not counted in the score</h3>
+          <h3 className="text-xs font-bold text-slate-700">Ignored on purpose ({muted.length}): accepted, not counted in the score</h3>
           {muted.map((f) => (
             <FindingCard key={f.id} f={f} site={site} />
           ))}
@@ -1008,7 +982,7 @@ async function Freshness({ site }: { site: SiteRow }) {
       {v.facts.length > 0 && (
         <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-xs font-bold text-slate-900">Approved facts to re-check ({v.facts.length})</h3>
-          <p className="text-[11px] text-slate-500">Facts needing evidence, or not confirmed for over 180 days. Review them in GEO → Fact review.</p>
+          <p className="text-[11px] text-slate-500">Facts needing evidence, or not confirmed for over 180 days. Review them in To do → Check facts about us.</p>
           <ul className="text-xs text-slate-700">
             {v.facts.map((f) => (
               <li key={f.key}>

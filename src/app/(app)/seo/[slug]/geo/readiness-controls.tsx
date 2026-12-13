@@ -5,7 +5,7 @@ import { useState, useTransition } from "react"
 
 import { btn, ghost } from "../../controls"
 import { geoAddReadiness, geoReadinessHistory, geoRetireReadiness, geoUpdateReadiness } from "./readiness-actions"
-import type { ReadinessEvent, ReadinessItem, ReadinessStatus } from "./readiness-types"
+import { READINESS_LABEL, type ReadinessEvent, type ReadinessItem, type ReadinessStatus } from "./readiness-types"
 
 /**
  * Readiness controls. Each records a person's details or a manual status, with its history. None sends,
@@ -97,7 +97,7 @@ export function EditReadiness({ siteId, item, people }: { siteId: string; item: 
         </select>
       </label>
       <label className="md:col-span-3">
-        <span className={lab}>Next action {item.nextActionIsDefault ? "(blank keeps the suggested one)" : ""}</span>
+        <span className={lab}>Next step {item.nextActionIsDefault ? "(blank keeps the suggested one)" : ""}</span>
         <input className={box} value={f.nextAction} onChange={set("nextAction")} placeholder={item.nextActionIsDefault ? (item.nextAction ?? "") : ""} />
       </label>
       <label>
@@ -114,7 +114,7 @@ export function EditReadiness({ siteId, item, people }: { siteId: string; item: 
           <select className={box} value={f.status} onChange={set("status")}>
             {STATUS.map((s) => (
               <option key={s} value={s}>
-                {s.replace("_", " ")}
+                {READINESS_LABEL[s]}
               </option>
             ))}
           </select>

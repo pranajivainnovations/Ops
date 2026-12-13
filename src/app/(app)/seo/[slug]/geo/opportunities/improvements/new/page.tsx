@@ -9,7 +9,6 @@ import { geoOpportunities } from "../../../intel-actions"
 import { CreateIntervention, type Candidate } from "../../../intervention-controls"
 import { ACTION_LABEL } from "../../../intervention-labels"
 import type { ActionType } from "../../../intervention-types"
-import { GeoNav } from "../../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -34,7 +33,6 @@ export default async function NewImprovementPage({ params, searchParams }: { par
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="opportunities" />
       <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
         <div>
           <Link href={`${base}/geo/opportunities/improvements`} className="text-[11px] font-semibold text-slate-500 underline">

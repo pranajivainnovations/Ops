@@ -74,21 +74,21 @@ export default function ProductGrowthHandbookPage() {
         </Callout>
       </Section>
 
-      <Section id="readiness" title="Readiness & pending actions">
+      <Section id="readiness" title="To-do list (was Readiness)">
         <p>
-          <L href={`${GEO}/readiness`}>GEO → Readiness</L> is the list of everything missing, blocked or waiting on someone: connections,
+          <L href={`${GEO}/readiness`}>Search & AI → To do → To-do list</L> is the list of everything missing, blocked or waiting on someone: connections,
           decisions, evidence and content gaps. Filter it by area, status or priority. Every change is kept in the item’s history.
         </p>
         <Table
           head={["Status", "Means", "What you do"]}
           rows={[
-            [<strong key="a">Blocked</strong>, "Cannot move until something else happens", "Make sure the reason says what it waits for, and who"],
-            [<strong key="b">Pending</strong>, "Needs doing, and nothing stops it", "Give it an owner, a due date and a next action"],
-            [<strong key="c">Unknown</strong>, "The check could not read its evidence (e.g. the last crawl missed the page). Never set by hand", "Find out why the source is missing. It re-checks itself"],
-            [<strong key="d">In progress</strong>, "Someone is working on it", "Keep the next action current"],
-            [<strong key="e">Scheduled</strong>, "Will happen on a known date", "Nothing until that date"],
-            [<strong key="f">Deferred</strong>, "Parked on purpose, usually by a hold", "Nothing. It comes back when the reason ends"],
-            [<strong key="g">Completed</strong>, "Done", "Nothing"],
+            [<span key="a"><strong>Waiting on someone</strong> (was Blocked)</span>, "Cannot move until something else happens", "Make sure the reason says what it waits for, and who"],
+            [<span key="b"><strong>Needs doing</strong> (was Pending)</span>, "Needs doing, and nothing stops it", "Give it an owner, a due date and a next action"],
+            [<span key="c"><strong>Can’t check yet</strong> (was Unknown)</span>, "The check could not read its evidence (e.g. the last crawl missed the page). Never set by hand", "Find out why the source is missing. It re-checks itself"],
+            [<span key="d"><strong>Doing now</strong> (was In progress)</span>, "Someone is working on it", "Keep the next action current"],
+            [<span key="e"><strong>Planned</strong> (was Scheduled)</span>, "Will happen on a known date", "Nothing until that date"],
+            [<span key="f"><strong>Parked</strong> (was Deferred)</span>, "Parked on purpose, usually by a hold", "Nothing. It comes back when the reason ends"],
+            [<span key="g"><strong>Done</strong> (was Completed)</span>, "Done", "Nothing"],
           ]}
         />
         <SubSection title="Two kinds of item">
@@ -240,7 +240,7 @@ export default function ProductGrowthHandbookPage() {
       <Section id="ingredient-links" title="Ingredient links">
         <p>
           <L href="/pranajiva/ingredient-links">PranaJiva → Ingredient links</L> decides which ingredient guide each product’s ingredient
-          links to. The site links both ways:
+          links to. For where guides come from and the full steps for a new product, see <L href="/help/content#new-product">Knowledge & ingredient guides</L>. The site links both ways:
         </p>
         <Bullets
           items={[
@@ -276,34 +276,34 @@ export default function ProductGrowthHandbookPage() {
 
       <Section title="On the product page in the Catalogue">
         <p>
-          Open <L href="/pranajiva/catalogue">PranaJiva → Catalogue</L> and click a product. Next to the editing form you will find:
+          Open <L href="/pranajiva/catalogue">PranaJiva → Products → Catalogue</L> and click a product. It has three tabs:
         </p>
         <Table
-          head={["Panel", "What it shows"]}
+          head={["Tab", "What it shows"]}
           rows={[
             [
-              <strong key="a">Readiness</strong>,
-              "Advice only, never a block on saving. It lists Google Shopping blockers, optional improvements, and anything unknown or stale.",
+              <strong key="a">Edit product</strong>,
+              "The form, first. Every field says where it shows on the site, or that it is not shown. Beside it: a Health checks summary, Ingredient links (each ingredient line and whether it links to a guide), Priority, Sizes and packed weight, Photos, Price, and Archive.",
             ],
             [
-              <strong key="b">Priority and sizes</strong>,
-              "The order products are reviewed in (it approves nothing), and each size’s packed weight: the sealed parcel on the scale, not the net fill.",
+              <strong key="b">Health checks</strong>,
+              "Advice only, never a block on saving. Catalogue checks list what blocks Google Shopping, what could be better, and what can’t be checked yet; each “Fix in” link opens the field on the Edit product tab. For pilot products (today Beetroot Face Pack) it also shows Search & AI visibility: Google indexing and search numbers, the Google feed status of each size, the AI questions about the product (cost preview only, never a run) and sources not connected yet.",
             ],
             [
-              <strong key="c">Search &amp; AI visibility</strong>,
-              "For pilot products: Google indexing and search numbers for the page, the Google feed status of each size, the GEO questions about the product (with a cost preview, never a run), and the sources that are not connected yet (Merchant Center approval, Bing page-level indexing).",
-            ],
-            [
-              <strong key="d">Product growth button</strong>,
-              "Opens the workspace below. Shown for pilot products only. Today that is Beetroot Face Pack.",
+              <strong key="c">Growth</strong>,
+              "The Product growth workspace below. On every product.",
             ],
           ]}
         />
+        <p>
+          The tab label says how many things are <strong>to fix</strong>, for example “Health checks · 1 to fix”. Priority is the order
+          products are reviewed in; it approves nothing. Packed weight is the sealed parcel on the scale, not the net fill.
+        </p>
       </Section>
 
       <Section id="workspace" title="The Product growth workspace">
         <p>
-          Catalogue → the product → <strong>Product growth</strong>. From top to bottom:
+          Catalogue → the product → the <strong>Growth</strong> tab. From top to bottom:
         </p>
         <Bullets
           items={[
@@ -437,7 +437,7 @@ export default function ProductGrowthHandbookPage() {
 
       <Section id="impact" title="Business Impact">
         <p>
-          <L href={`${GEO}/impact`}>GEO → Business Impact</L> puts how people arrive and what they do (from Google Analytics 4) beside what
+          <L href={`${GEO}/impact`}>Search & AI → Results → Business impact</L> puts how people arrive and what they do (from Google Analytics 4) beside what
           was actually ordered (from OPS). Choose the period at the top.
         </p>
         <Table
@@ -466,7 +466,7 @@ export default function ProductGrowthHandbookPage() {
             ["Should we hold a page so we can measure a change cleanly?", "No. Ship ready improvements in batches and measure after release. Several changes in one window are read together, and that is fine."],
             ["Visits went up after our change. Can I say it worked?", "Say what was observed: “after the change, visits to the page went from a to b”. Never claim the change caused it."],
             ["The workspace shows nothing for a source.", "Check the evidence-gaps count: an unreadable source is listed as missing, not left blank. If it says “No open work found in any source”, there is genuinely nothing open."],
-            ["Why do I not see a Product growth button?", "It is only on pilot products for now (Beetroot Face Pack)."],
+            ["Where is the Product growth button?", "It is now the Growth tab on every product. Only pilot products (Beetroot Face Pack) also show the AI questions and Search & AI visibility on the Health checks tab."],
             ["Who approves link and improvement changes?", "Anyone signed in to OPS. Self-approval is allowed but flagged, so ask a colleague when you can."],
             ["A comparison says “insufficient data”.", "Normal for a page with few impressions. Wait for the 14 and 28-day results before deciding."],
           ]}

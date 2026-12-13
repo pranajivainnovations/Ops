@@ -4,7 +4,6 @@ import { geoReady } from "@/lib/geo"
 import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { PresenceForm } from "../../../presence-controls"
-import { GeoNav } from "../../../ui"
 import { SourcesTabs } from "../../tabs"
 
 export const dynamic = "force-dynamic"
@@ -22,7 +21,6 @@ export default async function NewPresencePage({ params, searchParams }: { params
   if (channel && /^[a-z_]{1,20}$/.test(channel)) initial.channel = channel
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="sources" />
       <SourcesTabs base={base} active="presence" />
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-sm font-bold text-slate-900">Record a presence or mention</h2>

@@ -8,7 +8,7 @@ import { Chip } from "../intel-ui"
 import { geoTrendSnapshots, geoTrends } from "../measure-actions"
 import { SnapshotButton } from "../measure-controls"
 import type { Observation, Rate } from "../measure-types"
-import { GeoNav, usd } from "../ui"
+import { usd } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -130,7 +130,6 @@ export default async function GeoTrendsPage({ params }: { params: Promise<{ slug
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="trends" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       <section className="space-y-1 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
         <h2 className="text-sm font-bold text-slate-900">Trends — official observations, per engine</h2>

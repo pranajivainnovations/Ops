@@ -7,7 +7,6 @@ import { Chip } from "../intel-ui"
 import { loadClusters, loadContentMap, loadDecay, loadDiscover, loadGaps, loadLinks, loadOverlap, loadPerformance, loadWatchlist } from "../keyword-actions"
 import { AddWatchForm, ConfirmCluster, ResearchImport, RetireCluster, ReviewCandidate, WatchEditor } from "../keyword-controls"
 import type { Figures, Intent, Language, PerformanceRow, WindowPerf } from "../keyword-types"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -79,7 +78,6 @@ export default async function KeywordsPage({ params, searchParams }: { params: P
 
   return (
     <div className="space-y-5 p-6">
-      <GeoNav base={base} active="keywords" />
       <div className="space-y-1">
         <h2 className="text-sm font-bold text-slate-900">Keywords &amp; content</h2>
         <p className="max-w-3xl text-xs text-slate-500">

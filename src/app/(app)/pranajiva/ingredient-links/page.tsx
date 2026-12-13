@@ -94,30 +94,27 @@ export default async function IngredientLinksPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <SectionHeader
         title="Ingredient links"
-        description="Which guide each product's ingredient links to, and back. Draft a change, check its preview, then approve or reject it."
+        description="Which guide each product’s ingredient line links to, and back. Draft a change, check the preview, then someone approves or rejects it."
       />
       <div className="space-y-4 px-6 py-4">
         {!registry && (
           <p className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-900">
-            The page registry on pranajiva.in (guides and holds) could not be read. Previews and approvals are unavailable
-            until it answers; the site is unaffected.
+            OPS could not read the list of guides from pranajiva.in. Previews and approvals are paused until it answers; the live
+            site is not affected.
           </p>
         )}
-        <section className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Who approves</h2>
-          <p className="mt-1">Anyone signed in to OPS can draft, approve or reject a change.</p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Deciding your own draft is allowed and is flagged in the history. Content gaps these links leave are listed in{" "}
-            <Link href="/seo/pranajiva/geo/readiness?area=Content" className="underline">
-              Readiness &amp; pending actions
-            </Link>
-            . Held pages ({registry ? [...registry.holds.productPages.map((h) => `/shop/${h}`), ...registry.holds.guidePages.map((s) => `/ingredients/${s}`)].join(", ") : "unknown"}) cannot change.
-          </p>
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">1. Draft a change</h2>
+          <ProposeForm
+            products={formProducts}
+            guides={(registry?.guides ?? []).map((g) => ({ slug: g.slug, name: g.name, published: g.published }))}
+            disabled={!registry}
+          />
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Drafts ({drafts.length})</h2>
-          {drafts.length === 0 && <p className="text-xs text-slate-500">No open drafts.</p>}
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">2. Waiting for approval ({drafts.length})</h2>
+          {drafts.length === 0 && <p className="text-xs text-slate-500">Nothing waiting for approval.</p>}
           <ul className="space-y-4">
             {drafts.map((c) => {
               const p = byId.get(c.productId)
@@ -168,17 +165,19 @@ export default async function IngredientLinksPage() {
           </ul>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Draft a change</h2>
-          <ProposeForm
-            products={formProducts}
-            guides={(registry?.guides ?? []).map((g) => ({ slug: g.slug, name: g.name, published: g.published }))}
-            disabled={!registry}
-          />
-        </section>
+        <p className="text-[11px] text-slate-500">
+          Anyone signed in to OPS can draft, approve or reject a change; approving your own is allowed and marked in the history. Missing
+          guides and unlinked ingredients are on the{" "}
+          <Link href="/seo/pranajiva/geo/readiness?area=Content" className="underline">
+            To-do list
+          </Link>
+          {registry && (registry.holds.productPages.length || registry.holds.guidePages.length)
+            ? `. Pages on hold can’t change: ${[...registry.holds.productPages.map((h) => `/shop/${h}`), ...registry.holds.guidePages.map((g) => `/ingredients/${g}`)].join(", ")}.`
+            : "."}
+        </p>
 
         <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Approved links</h2>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">3. Live links</h2>
           {gaps.length > 0 && (
             <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
               {gaps.length} link{gaps.length === 1 ? "" : "s"} point at an ingredient line the product no longer has, so they show

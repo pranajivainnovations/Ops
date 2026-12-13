@@ -9,7 +9,7 @@ import { when } from "../../../../ui"
 import { geoCosts, geoMetrics } from "../../actions"
 import { CancelRun, CloseCapture, RunPanel } from "../../controls"
 import { RunPurposeForm } from "../../measure-controls"
-import { BrandVerdict, CostLines, GeoNav, MarketChip, MetricsNote, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
+import { BrandVerdict, CostLines, MarketChip, MetricsNote, RateValue, RunChip, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -35,7 +35,6 @@ export default async function GeoRunPage({ params }: { params: Promise<{ slug: s
   return (
     <div className="space-y-6 p-6">
       <RefreshWhileRunning running={active} />
-      <GeoNav base={base} active="run" />
 
       <section className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
         <div className="space-y-1">
@@ -239,7 +238,6 @@ async function CaptureSession({
   const people = await loadOpsPeople([run.createdBy])
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="run" />
       <section className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
         <div className="space-y-1">
           <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">

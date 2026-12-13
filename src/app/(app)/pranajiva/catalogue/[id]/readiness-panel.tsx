@@ -7,7 +7,7 @@ import type { Finding, Readiness } from "@/lib/pranajiva/readiness"
  * improvements (from this record), and unknown or stale evidence. An empty group is shown as empty,
  * and the Google Shopping line says "every size is in the feed" only when a current report says so.
  */
-function Group({ title, tone, items, empty }: { title: string; tone: string; items: Finding[]; empty: string }) {
+function Group({ title, tone, items, empty, editHref }: { title: string; tone: string; items: Finding[]; empty: string; editHref: string }) {
   return (
     <div>
       <h3 className={`text-[11px] font-bold uppercase tracking-wide ${tone}`}>
@@ -24,7 +24,7 @@ function Group({ title, tone, items, empty }: { title: string; tone: string; ite
               <span className="mt-0.5 block text-[10px] text-slate-400">
                 Fix in:{" "}
                 {f.where.anchor ? (
-                  <a href={`#${f.where.anchor}`} className="text-slate-600 underline underline-offset-2">
+                  <a href={`${editHref}#${f.where.anchor}`} className="text-slate-600 underline underline-offset-2">
                     {f.where.label}
                   </a>
                 ) : (
@@ -40,10 +40,10 @@ function Group({ title, tone, items, empty }: { title: string; tone: string; ite
   )
 }
 
-export default function ReadinessPanel({ readiness }: { readiness: Readiness }) {
+export default function ReadinessPanel({ readiness, editHref }: { readiness: Readiness; editHref: string }) {
   return (
     <section id="readiness" className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="text-sm font-bold text-slate-900">Readiness</h2>
+      <h2 className="text-sm font-bold text-slate-900">Catalogue checks</h2>
       <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
         Advice only — nothing here stops a save or a publish.
       </p>
@@ -52,13 +52,14 @@ export default function ReadinessPanel({ readiness }: { readiness: Readiness }) 
       </p>
       <div className="mt-3 space-y-4">
         <Group
-          title="Google Shopping blocker"
+          editHref={editHref}
+          title="To fix: blocks Google Shopping"
           tone="text-rose-700"
           items={readiness.blockers}
-          empty={readiness.feedClear ? "None in the current feed report." : "None found — see unknown or stale below."}
+          empty={readiness.feedClear ? "None in the current feed report." : "None found. See “Can’t check yet” below."}
         />
-        <Group title="Optional improvements" tone="text-amber-700" items={readiness.improvements} empty="None." />
-        <Group title="Unknown or stale" tone="text-slate-500" items={readiness.unknown} empty="None." />
+        <Group editHref={editHref} title="Could be better" tone="text-amber-700" items={readiness.improvements} empty="None." />
+        <Group editHref={editHref} title="Can’t check yet" tone="text-slate-500" items={readiness.unknown} empty="None." />
       </div>
     </section>
   )

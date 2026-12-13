@@ -11,7 +11,7 @@ import { AlertActions, AlertSettingsForm, FreezeWeekly } from "../report-control
 import type { ExternalAuthority } from "../authority-types"
 import type { KeywordWeek } from "../keyword-types"
 import type { BusinessWeek, ConnectionState, Rate, SearchConnection, SearchWeek } from "../report-types"
-import { GeoNav, usd } from "../ui"
+import { usd } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -90,7 +90,6 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
   const h = "text-xs font-bold text-slate-900"
   return (
     <div className="space-y-5">
-      <GeoNav base={base} active="report" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-slate-900">Weekly report</h2>
@@ -205,7 +204,7 @@ export default async function GeoReportPage({ params }: { params: Promise<{ slug
           </p>
         )}
         <p className="text-xs text-slate-700">
-          Fact review:{" "}
+          Check facts about us:{" "}
           <Link href={`${base}/geo/facts`} className="underline">
             {r.facts.conflicts} conflict(s), {r.facts.needReview} statement(s) needing review
           </Link>

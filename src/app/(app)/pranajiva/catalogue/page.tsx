@@ -84,9 +84,9 @@ export default async function CataloguePage() {
 
       <div className="grid gap-3 px-6 py-4 sm:grid-cols-4">
         <StatCard label="On the site" value={String(live)} />
-        <StatCard label="With a Google Shopping blocker" value={feed.state === "fresh" ? String(withBlockers) : "unknown"} />
-        <StatCard label="With unknown or stale checks" value={String(withUnknown)} />
-        <StatCard label="Held for measurement" value={controls ? String(held) : "unknown"} />
+        <StatCard label="Blocked from Google Shopping" value={feed.state === "fresh" ? String(withBlockers) : "unknown"} />
+        <StatCard label="With checks we can’t run yet" value={String(withUnknown)} />
+        <StatCard label="On hold" value={controls ? String(held) : "unknown"} />
       </div>
       <p className="px-6 text-[11px] text-slate-500">
         {feedNote} Readiness is advice only; it never stops a save or a publish.
@@ -103,7 +103,7 @@ export default async function CataloguePage() {
                 <th className="px-4 py-2 font-medium">Collection</th>
                 <th className="px-4 py-2 font-medium">From</th>
                 <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium">Readiness</th>
+                <th className="px-4 py-2 font-medium">Health checks</th>
                 <th className="px-4 py-2 font-medium">Needs attention</th>
               </tr>
             </thead>
@@ -122,7 +122,7 @@ export default async function CataloguePage() {
                 <tr key={p.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2">
                     <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${PRIORITY_CHIP[p.priority]}`}>{p.priority}</span>
-                    {p.held && <span className="mt-1 block text-[10px] text-amber-700">held</span>}
+                    {p.held && <span className="mt-1 block text-[10px] text-amber-700">on hold</span>}
                   </td>
                   <td className="px-4 py-2">
                     <Link

@@ -10,7 +10,6 @@ import { Chip, SafeLink } from "../../intel-ui"
 import { geoPresences } from "../../presence-actions"
 import { AddConnected, CsvExport, CsvImport } from "../../presence-controls"
 import { BUCKET_LABEL, CHANNEL_LABEL, DISCLOSURE_LABEL, KIND_LABEL, LINKS_LABEL, STATUS_LABEL, STATUS_TONE } from "../../presence-labels"
-import { GeoNav } from "../../ui"
 import { SourcesTabs } from "../tabs"
 
 export const dynamic = "force-dynamic"
@@ -36,7 +35,6 @@ export default async function PresencePage({ params }: { params: Promise<{ slug:
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="sources" />
       <SourcesTabs base={base} active="presence" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       {d && (

@@ -7,7 +7,7 @@ import { geoKeyStatus, geoReconList } from "../actions"
 import { ApiKeys, GeoSettingsForm, ReconForm } from "../controls"
 import { AiSettingsForm } from "../intel-controls"
 import type { AiSettings } from "../intel-types"
-import { GeoNav, usd } from "../ui"
+import { usd } from "../ui"
 
 /** A bill shown to four decimals, with the full figure on hover. */
 const billShown = (b: string) => `$${Number(b).toFixed(4)}`
@@ -21,7 +21,6 @@ export default async function GeoSettingsPage({ params }: { params: Promise<{ sl
   const { slug } = await params
   const site = await loadSite(slug)
   if (!site) notFound()
-  const base = `/seo/${site.slug}`
   const geo = ((site.settings as Record<string, unknown>).geo ?? {}) as GeoSettings
   const rawAi = ((geo as unknown as { aiExtraction?: Partial<AiSettings> }).aiExtraction ?? {}) as Partial<AiSettings>
   const aiSettings: AiSettings = {
@@ -41,7 +40,6 @@ export default async function GeoSettingsPage({ params }: { params: Promise<{ sl
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="settings" />
       <section className="max-w-4xl rounded-xl border border-slate-200 bg-white p-5">
         <GeoSettingsForm siteId={site.id} settings={geo} />
       </section>

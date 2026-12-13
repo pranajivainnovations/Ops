@@ -72,7 +72,7 @@ export function MuteControl({ siteId, fingerprint, muted }: { siteId: string; fi
     return (
       <span className="inline-flex items-center gap-2">
         <button type="button" className={ghost} disabled={pending} onClick={() => start(async () => setResult(await unmuteFinding(siteId, fingerprint)))}>
-          {pending ? "…" : "Unmute"}
+          {pending ? "…" : "Stop ignoring"}
         </button>
         {result?.error && <Note result={result} />}
       </span>
@@ -80,7 +80,7 @@ export function MuteControl({ siteId, fingerprint, muted }: { siteId: string; fi
   if (!open)
     return (
       <button type="button" className="text-[11px] font-semibold text-slate-500 hover:text-slate-800" onClick={() => setOpen(true)}>
-        Mute…
+        Ignore on purpose…
       </button>
     )
   return (
@@ -93,7 +93,7 @@ export function MuteControl({ siteId, fingerprint, muted }: { siteId: string; fi
     >
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this is acceptable (optional)" className="w-64 rounded-lg border border-slate-200 px-2 py-1 text-xs" maxLength={300} />
       <button type="submit" className={ghost} disabled={pending}>
-        {pending ? "Muting…" : "Mute"}
+        {pending ? "Saving…" : "Ignore it"}
       </button>
       <button type="button" className="text-[11px] text-slate-500" onClick={() => setOpen(false)}>
         Cancel

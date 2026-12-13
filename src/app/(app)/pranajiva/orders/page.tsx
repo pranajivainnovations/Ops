@@ -128,7 +128,7 @@ export default async function PranajivaOrdersPage({
             </summary>
             <p className="mt-1 text-xs text-slate-500">
               Kept exactly as they were, but not counted in any queue or total above. To count one
-              again, restore it under SEO → PranaJiva → GEO → Impact → Test orders.
+              again, restore it under Search & AI → Business impact → Test orders.
             </p>
             <ul className="mt-2 divide-y divide-slate-100 text-xs">
               {tests.map((o) => (

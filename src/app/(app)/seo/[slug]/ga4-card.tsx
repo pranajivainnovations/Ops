@@ -10,7 +10,7 @@ import { when } from "../ui"
 
 /**
  * Google Analytics 4 (Sprint 6A) inside Search performance: connection, read-only access check, daily
- * import switch and the import history. The figures themselves are on GEO → Business Impact.
+ * import switch and the import history. The figures themselves are on Search & AI → Business impact.
  */
 
 const STATE: Record<Ga4State, [string, string]> = {
@@ -100,7 +100,7 @@ export async function Ga4Card({ siteId, slug }: { siteId: string; slug: string }
           <dt className="text-slate-500">Figures</dt>
           <dd>
             <Link href={`/seo/${slug}/geo/impact`} className="font-semibold text-slate-800 underline">
-              GEO → Business Impact
+              Search & AI → Business impact
             </Link>
           </dd>
         </div>

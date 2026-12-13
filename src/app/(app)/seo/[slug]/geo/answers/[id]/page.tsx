@@ -6,7 +6,7 @@ import { loadSite, monitorReady } from "@/lib/seo/monitor"
 
 import { when } from "../../../../ui"
 import { AddScreenshots, BrandReview, MarketCorrect, VoidCapture } from "../../controls"
-import { BrandVerdict, GeoNav, MarketChip, StateChip, Yes, usd } from "../../ui"
+import { BrandVerdict, MarketChip, StateChip, Yes, usd } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -72,7 +72,6 @@ export default async function GeoAnswerPage({ params }: { params: Promise<{ slug
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="answer" />
 
       <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
         <p>

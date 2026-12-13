@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { getCurrentSession } from "@/lib/auth"
 import { REVIEW_WINDOWS, STAGE_LABEL, type Stage, type WorkItem } from "@/lib/pranajiva/growth"
 import { SectionHeader } from "../../../_components/section"
+import { ProductTabs } from "../product-tabs"
 import { loadGrowth } from "./load"
 
 /**
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic"
 const SOURCE_LABEL: Record<WorkItem["source"], string> = {
   catalogue: "Catalogue check",
   visibility: "Search & AI visibility",
-  readiness: "Readiness list",
+  readiness: "To-do list",
   links: "Ingredient links",
   improvement: "Improvements register",
 }
@@ -53,14 +54,15 @@ export default async function GrowthPage({ params }: { params: Promise<{ id: str
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SectionHeader
-        title={`Product growth — ${product.title}`}
-        description={`${product.handle} · priority ${product.priority}${g.pilot ? " · pilot" : ""}`}
+        title={product.title}
+        description={`Growth · priority ${product.priority}${g.pilot ? " · pilot product" : ""}`}
         action={
-          <Link href={`/pranajiva/catalogue/${product.id}`} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            Back to product
+          <Link href="/pranajiva/catalogue" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            Back to Catalogue
           </Link>
         }
       />
+      <ProductTabs productId={product.id} active="growth" />
 
       <div className="space-y-4 px-6 py-4">
         {product.hold && (

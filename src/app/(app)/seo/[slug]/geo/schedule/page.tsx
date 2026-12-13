@@ -8,7 +8,7 @@ import { when } from "../../../ui"
 import { Chip } from "../intel-ui"
 import { geoSchedule } from "../measure-actions"
 import { DisableSchedule, EnableSchedule, ScheduleForm } from "../measure-controls"
-import { GeoNav, usd } from "../ui"
+import { usd } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -56,12 +56,11 @@ export default async function GeoSchedulePage({ params }: { params: Promise<{ sl
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="schedule" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
 
       <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-700">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold text-slate-900">Weekly observation</h2>
+          <h2 className="text-sm font-bold text-slate-900">Weekly AI check</h2>
           {s?.enabled ? <Chip tone="emerald">On</Chip> : <Chip tone="slate">Off</Chip>}
           {s && <span className="text-slate-500">version {s.version}</span>}
         </div>

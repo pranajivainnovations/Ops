@@ -9,7 +9,6 @@ import { AiExtractPanel, AnalyseButton, CompetitorForm, CompetitorStatus, Discov
 import { CATEGORY_LABEL, KIND_GROUPS } from "../intel-labels"
 import type { CompetitorMeta, CompetitorRow, ShareRow } from "../intel-types"
 import { AnswerLink, Chip, ScopeLine } from "../intel-ui"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -134,7 +133,6 @@ export default async function GeoCompetitorsPage({ params, searchParams }: { par
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="competitors" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       {d && (
         <>

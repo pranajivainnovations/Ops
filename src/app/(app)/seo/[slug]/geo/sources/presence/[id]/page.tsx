@@ -10,7 +10,6 @@ import { AnswerLink, Chip, SafeLink } from "../../../intel-ui"
 import { geoPresence, geoPresences } from "../../../presence-actions"
 import { CheckForm, CorrectForm, EditPresence, StatusForm } from "../../../presence-controls"
 import { ACCESS_LABEL, CHANNEL_LABEL, DISCLOSURE_LABEL, FIELD_LABEL, KIND_LABEL, LINKS_LABEL, RESULT_LABEL, RESULT_TONE, STATUS_LABEL, STATUS_TONE } from "../../../presence-labels"
-import { GeoNav } from "../../../ui"
 import { SourcesTabs } from "../../tabs"
 
 export const dynamic = "force-dynamic"
@@ -32,7 +31,6 @@ export default async function PresenceDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="sources" />
       <SourcesTabs base={base} active="presence" />
       <Link href={`${base}/geo/sources/presence`} className="text-[11px] font-semibold underline">
         ← Register

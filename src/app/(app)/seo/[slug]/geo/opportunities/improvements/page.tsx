@@ -10,7 +10,6 @@ import { ProposalActions } from "../../intervention-controls"
 import { ACTION_LABEL, STATUS_LABEL, ivRef } from "../../intervention-labels"
 import type { ActionType, InterventionStatus } from "../../intervention-types"
 import { Chip } from "../../intel-ui"
-import { GeoNav } from "../../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -58,13 +57,6 @@ export default async function ImprovementsPage({
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="opportunities" />
-      <nav className="flex flex-wrap gap-2 text-xs" aria-label="Opportunities and improvements">
-        <Link href={`${base}/geo/opportunities`} className="rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-600">
-          Opportunities
-        </Link>
-        <span className="rounded-full border border-slate-900 bg-slate-900 px-3 py-1 font-semibold text-white">Improvements ({count()})</span>
-      </nav>
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

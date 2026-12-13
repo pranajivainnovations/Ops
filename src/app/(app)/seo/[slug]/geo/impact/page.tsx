@@ -10,7 +10,6 @@ import { ExcludeOrderForm, RestoreOrder } from "../../../ga4-controls"
 import type { Coverage, LandingLinks, Sums } from "../../../ga4-types"
 import { Ga4ConsentNote } from "../../../ga4-consent-note"
 import { Chip } from "../intel-ui"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -90,7 +89,6 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="space-y-5 p-6">
-      <GeoNav base={base} active="impact" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-slate-900">Business impact</h2>
@@ -125,7 +123,7 @@ export default async function ImpactPage({ params, searchParams }: { params: Pro
               ? "The last GA4 import failed. Details under"
               : "GA4 is not importing yet. Check access and turn the import on under"}{" "}
           <Link href={`${base}?view=search`} className="font-semibold underline">
-            SEO health → Search performance
+            Google & Bing → Search traffic
           </Link>
           . OPS order figures below work without it.
         </p>

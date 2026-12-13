@@ -34,18 +34,18 @@ export default function SearchAiStartPage() {
           rows={[
             [
               <strong key="a">Can search engines find and read our pages?</strong>,
-              <L key="b" href="/seo/pranajiva">Search &amp; AI → PranaJiva (SEO health)</L>,
+              <L key="b" href="/seo/pranajiva">Search &amp; AI → Google &amp; Bing</L>,
               "A daily check of the site the way Google sees it: sitemap, indexing, titles, structured data, links, images and the product feed.",
             ],
             [
               <strong key="c">Do AI assistants know us, and do they recommend or cite us?</strong>,
-              <L key="d" href="/seo/pranajiva/geo">GEO Intelligence</L>,
+              <L key="d" href="/seo/pranajiva/geo">Results → AI answers</L>,
               "The same 25 questions are asked every week and the answers are kept as evidence: was PranaJiva named, recommended, cited, and were the facts right?",
             ],
             [
               <strong key="e">What should we change, and did it help?</strong>,
               <span key="f">
-                <L href="/seo/pranajiva/geo/readiness">Readiness</L>, <L href="/seo/pranajiva/geo/opportunities/improvements">Improvements</L>,{" "}
+                <L href="/seo/pranajiva/geo/readiness">To-do list</L>, <L href="/seo/pranajiva/geo/opportunities/improvements">Improvements</L>,{" "}
                 <L href="/pranajiva/ingredient-links">Ingredient links</L>, and each product’s <strong>Product growth</strong> page
               </span>,
               "Every gap becomes a task with an owner, gets approved, goes live, and is compared against a frozen “before” picture at 7, 14 and 28 days.",
@@ -56,6 +56,48 @@ export default function SearchAiStartPage() {
           GEO means <em>generative engine optimisation</em>: being visible inside AI answers, not only in the list of blue links. SEO
           and GEO share most of the work. A clear, correct, well-linked page helps both.
         </p>
+      </Section>
+
+      <Section id="finding-your-way" title="Finding your way">
+        <p>
+          Everything for PranaJiva is in the <strong>PranaJiva</strong> menu, grouped by job: <strong>Shop</strong>, <strong>Products</strong>{" "}
+          (Catalogue, Ingredient links), <strong>Content</strong> (Write articles) and <strong>Search &amp; AI</strong>. Start at{" "}
+          <L href="/seo/pranajiva/start">Search &amp; AI → Start here</L>: what needs you, how we are doing, and what changed lately.
+        </p>
+        <p>Every Search &amp; AI screen has the same five headings at the top, and one line saying what the screen shows and what to do there.</p>
+        <Table
+          head={["Heading", "Screens"]}
+          rows={[
+            [<strong key="a">Start here</strong>, "Start here"],
+            [<strong key="b">To do</strong>, "To-do list · Ideas · Improvements · Check facts about us"],
+            [<strong key="c">Results</strong>, "Business impact · AI answers · Trends · Compare AI engines · Competitors · Keywords · Topics · Who AI cites · Weekly report"],
+            [<strong key="d">Google &amp; Bing</strong>, "Problems to fix · Pages · Search traffic · AI crawlers · Pages to refresh · Sent to search engines"],
+            [<strong key="e">Setup</strong>, "Questions we ask AI · Weekly AI check · AI check settings · Site check settings · Check history"],
+          ]}
+        />
+        <SubSection title="Names that changed on 13 December 2026">
+          <Table
+            head={["Old name", "New name"]}
+            rows={[
+              ["GEO / GEO Intelligence / Overview & runs", "AI answers"],
+              ["Readiness (Readiness & pending actions)", "To-do list"],
+              ["Opportunities", "Ideas"],
+              ["Fact review", "Check facts about us"],
+              ["Sources", "Who AI cites"],
+              ["Compare", "Compare AI engines"],
+              ["SEO health → Problems", "Problems to fix"],
+              ["Search performance", "Search traffic"],
+              ["Freshness", "Pages to refresh"],
+              ["IndexNow (tab)", "Sent to search engines"],
+              ["Mute / Muted", "Ignore on purpose / Ignored on purpose"],
+              ["Questions · Schedule · Settings · History", "Questions we ask AI · Weekly AI check · AI check settings or Site check settings · Check history"],
+              ["Blocked · Pending · Unknown · In progress · Scheduled · Deferred · Completed", "Waiting on someone · Needs doing · Can’t check yet · Doing now · Planned · Parked · Done"],
+              ["Catalogue: Readiness panel · Product growth button", "Health checks tab · Growth tab"],
+              ["Knowledge articles (menu) · Product concepts (menu)", "Write articles · Product ideas"],
+            ]}
+          />
+          <p>Only the names changed. Every screen, record and web address is the same, so old links and bookmarks still work.</p>
+        </SubSection>
       </Section>
 
       <Section title="The loop every piece of work follows">
@@ -160,7 +202,7 @@ export default function SearchAiStartPage() {
                 problem. Open the problem and read its “What to do”.
               </span>,
               <span key="3">
-                Open <strong>Search performance</strong>. Note Google’s and Bing’s clicks and impressions for the last 28 days, and
+                Open <strong>Search traffic</strong>. Note Google’s and Bing’s clicks and impressions for the last 28 days, and
                 the top three queries. Find the grey (provisional) days on the chart.
               </span>,
               <span key="4">
@@ -177,7 +219,7 @@ export default function SearchAiStartPage() {
                 Read <L href="/help/geo">AI answers (GEO)</L>.
               </span>,
               <span key="2">
-                Open <L href="/seo/pranajiva/geo">GEO Intelligence</L>. Open the latest weekly run, then one answer where PranaJiva was
+                Open <L href="/seo/pranajiva/geo">Results → AI answers</L>. Open the latest weekly run, then one answer where PranaJiva was
                 named and one where it was not. Compare what each engine searched for and what it cited.
               </span>,
               <span key="3">
@@ -232,14 +274,14 @@ export default function SearchAiStartPage() {
             ],
             [
               <strong key="c">Every morning</strong>,
-              <L key="d" href="/seo/pranajiva/geo/readiness">Readiness</L>,
+              <L key="d" href="/seo/pranajiva/geo/readiness">To-do list</L>,
               "Filter to your own items. Anything overdue: do it, move the due date with a reason, or say why it is blocked.",
               "5 min",
             ],
             [
               <strong key="e">Tuesday</strong>,
-              <L key="f" href="/seo/pranajiva/geo">GEO Intelligence</L>,
-              "The weekly AI benchmark runs on Monday at 10:30 AM IST and is analysed by itself. On Tuesday, check it finished, then read Trends and any new Opportunities.",
+              <L key="f" href="/seo/pranajiva/geo">AI answers</L>,
+              "The weekly AI benchmark runs on Monday at 10:30 AM IST and is analysed by itself. On Tuesday, check it finished, then read Trends and any new Ideas.",
               "20 min",
             ],
             [
@@ -256,7 +298,7 @@ export default function SearchAiStartPage() {
             ],
             [
               <strong key="k">Monthly</strong>,
-              <L key="l" href="/seo/pranajiva/geo/facts">Fact review</L>,
+              <L key="l" href="/seo/pranajiva/geo/facts">Check facts about us</L>,
               "Re-check facts that need evidence or have not been confirmed for 180 days. Approve a new snapshot if any changed.",
               "15 min",
             ],
@@ -266,21 +308,21 @@ export default function SearchAiStartPage() {
 
       <Section id="seo-health" title="SEO health — the daily check">
         <p>
-          Open <L href="/seo">Search &amp; AI</L> in the sidebar. <strong>All sites</strong> lists every website the monitor checks,
-          with its score. Click <strong>PranaJiva</strong> for its own page. A red number on a tab is the count of new errors since the
-          previous check.
+          In the PranaJiva menu, open <L href="/seo/pranajiva">Search &amp; AI → Google &amp; Bing</L>. Its screens are listed below. (The
+          CrossFriend menu’s <L href="/seo">Search &amp; AI</L> lists every website the monitor checks, with its score; a red number
+          on a site’s tab is the count of new errors since the previous check.)
         </p>
         <Callout tone="info" title="How the score works">
-          100, minus 8 for each error and 2 for each warning. A problem that affects many pages counts once. Muted problems do not
+          100, minus 8 for each error and 2 for each warning. A problem that affects many pages counts once. Problems ignored on purpose do not
           count. The score shows where to look, not how well the site ranks.
         </Callout>
 
-        <SubSection title="The tabs on a site’s page">
+        <SubSection title="The Google & Bing screens">
           <Table
-            head={["Tab", "What you see", "Use it to"]}
+            head={["Screen", "What you see", "Use it to"]}
             rows={[
               [
-                <strong key="a">Problems</strong>,
+                <span key="a"><strong>Problems to fix</strong> (Problems)</span>,
                 "Problems grouped by cause, worst first, each with the pages it affects and “What to do”. Below: “Fixed since the previous run”.",
                 "Fix the cause, not the page. One template fix often clears hundreds of rows.",
               ],
@@ -290,7 +332,7 @@ export default function SearchAiStartPage() {
                 "Look up one page. “Linked, not in sitemap” means a page we link to that Google may not know about.",
               ],
               [
-                <strong key="c">Search performance</strong>,
+                <span key="c"><strong>Search traffic</strong> (Search performance)</span>,
                 "Google and Bing side by side: clicks, impressions, average position, top pages and top queries for 28 days, a daily chart, and Google’s index check for key pages.",
                 "See how people find the site. Grey bars are provisional days. Queries never add up to the total: Google leaves out rare queries.",
               ],
@@ -300,22 +342,22 @@ export default function SearchAiStartPage() {
                 "Check that AI engines can reach our pages. A spoofed visit is someone pretending to be a crawler: it is not counted as trusted.",
               ],
               [
-                <strong key="e">Freshness</strong>,
+                <span key="e"><strong>Pages to refresh</strong> (Freshness)</span>,
                 "Pages past their review age, pages re-dated without a text change, pages AI crawlers have not visited since they changed, and facts that need re-checking.",
                 "Plan reviews. Do not change a page’s date without changing what it says.",
               ],
               [
-                <strong key="f">IndexNow</strong>,
+                <span key="f"><strong>Sent to search engines</strong> (IndexNow)</span>,
                 "What was sent to IndexNow (Bing, Yandex and others), what is waiting, and a box to submit pages by hand.",
                 "Tell Bing about a changed page at once. Changed pages are sent every 5 minutes. Google does not use IndexNow; it reads the sitemap.",
               ],
               [
-                <strong key="g">Settings</strong>,
+                <span key="g"><strong>Site check settings</strong> (Settings, under Setup)</span>,
                 "Which checks run, the Google Search Console, Bing and Google Analytics 4 connections, and their import history.",
                 "Check a connection is working. Everything here is read-only towards Google and Bing.",
               ],
               [
-                <strong key="h">History</strong>,
+                <span key="h"><strong>Check history</strong> (History, under Setup)</span>,
                 "Every past check with its score and counts.",
                 "See when a problem first appeared, which usually points to the deploy that caused it.",
               ],
@@ -331,7 +373,7 @@ export default function SearchAiStartPage() {
               [
                 "Silence a known, accepted problem",
                 <span key="b">
-                  Open it and <strong>Mute</strong> it with a reason. Muted problems stay listed under “Muted” and stop counting
+                  Open it and choose <strong>Ignore on purpose</strong>, with a reason. Those problems stay listed under “Ignored on purpose” and stop counting
                   against the score. Never mute something only to raise the score.
                 </span>,
               ],
@@ -353,7 +395,7 @@ export default function SearchAiStartPage() {
           />
         </SubSection>
 
-        <SubSection title="Reading Search performance correctly">
+        <SubSection title="Reading Search traffic correctly">
           <Bullets
             items={[
               <span key="a">
@@ -370,7 +412,7 @@ export default function SearchAiStartPage() {
               </span>,
               <span key="d">
                 The Google Analytics 4 card shows daily totals only: no visitor, e-mail or order IDs are stored. The detail is in{" "}
-                <L href="/seo/pranajiva/geo/impact">GEO → Business Impact</L>.
+                <L href="/seo/pranajiva/geo/impact">Search &amp; AI → Results → Business impact</L>.
               </span>,
             ]}
           />
@@ -392,7 +434,7 @@ export default function SearchAiStartPage() {
             [<strong key="i">Baseline</strong>, "The frozen “before” picture taken when an improvement is approved."],
             [<strong key="j">Retrospective</strong>, "A baseline rebuilt after the change went live, from data dated before it. Weaker evidence, and always labelled."],
             [<strong key="k">7 / 14 / 28-day comparison</strong>, "Equal periods before and after the go-live day, which itself is left out. Each freezes once Google’s final data is in."],
-            [<strong key="l">Readiness item</strong>, "Anything missing, blocked or waiting on someone: a connection, a decision, a content gap. Has an owner, a due date and a next action."],
+            [<span key="l"><strong>To-do item</strong> (Readiness item)</span>, "Anything missing, blocked or waiting on someone: a connection, a decision, a content gap. Has an owner, a due date and a next action."],
             [<strong key="m">Hold</strong>, "A product page or guide frozen for a documented customer, accuracy or operational reason. Edits are refused and its work shows as Deferred until the owner releases it. None are in place since 13 Dec 2026."],
             [<strong key="n">Deferred</strong>, "Parked on purpose, with the reason shown (usually a hold). Not forgotten, and not failed."],
             [<strong key="o">Fact snapshot</strong>, "An approved, frozen copy of PranaJiva’s facts. AI answers are checked against a snapshot, never against the live list."],

@@ -9,7 +9,7 @@ import { when } from "../../ui"
 import { geoMetrics, geoPreview, type Metrics } from "./actions"
 import { geoTrends } from "./measure-actions"
 import { CaptureStart, RunPanel } from "./controls"
-import { GeoNav, MetricsNote, RateValue, RunChip, stateLabel, usd } from "./ui"
+import { MetricsNote, RateValue, RunChip, stateLabel, usd } from "./ui"
 
 export const dynamic = "force-dynamic"
 
@@ -28,7 +28,6 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
   if (!(await geoReady()))
     return (
       <div className="space-y-6 p-6">
-        <GeoNav base={base} active="overview" />
         <p className="text-xs text-slate-500">The GEO tables are not installed yet (backend migration 1730000000000-GeoEngine).</p>
       </div>
     )
@@ -48,11 +47,10 @@ export default async function GeoOverview({ params }: { params: Promise<{ slug: 
   return (
     <div className="space-y-6 p-6">
       <RefreshWhileRunning running={active} />
-      <GeoNav base={base} active="overview" />
 
       <section className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
         <div className="max-w-2xl space-y-1 text-xs text-slate-600">
-          <h2 className="text-sm font-bold text-slate-900">GEO Intelligence — {site.name}</h2>
+          <h2 className="text-sm font-bold text-slate-900">AI answers — {site.name}</h2>
           <p>
             {geo.enabled ? (
               <b className="text-emerald-700">On</b>

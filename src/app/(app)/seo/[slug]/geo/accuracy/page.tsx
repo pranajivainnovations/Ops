@@ -8,7 +8,6 @@ import { Chip, SafeLink } from "../intel-ui"
 import { geoTrends, geoValidation, geoValidationSets } from "../measure-actions"
 import { AddMissed, CloseValidation, CreateValidation, LabelItem } from "../measure-controls"
 import type { Rate } from "../measure-types"
-import { GeoNav } from "../ui"
 
 export const dynamic = "force-dynamic"
 
@@ -35,7 +34,6 @@ export default async function GeoAccuracyPage({ params, searchParams }: { params
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="accuracy" />
       <section className="space-y-1 rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600">
         <h2 className="text-sm font-bold text-slate-900">Independent accuracy check</h2>
         <p>

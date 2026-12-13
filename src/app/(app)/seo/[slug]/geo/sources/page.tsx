@@ -9,7 +9,6 @@ import { SourceLabelSelect } from "../intel-controls"
 import { AFFILIATION_LABEL, SOURCE_LABEL } from "../intel-labels"
 import type { SourceCohort } from "../intel-types"
 import { AnswerLink, Chip, SafeLink, ScopeLine } from "../intel-ui"
-import { GeoNav } from "../ui"
 import { SourcesTabs } from "./tabs"
 
 export const dynamic = "force-dynamic"
@@ -58,7 +57,6 @@ export default async function GeoSourcesPage({ params, searchParams }: { params:
 
   return (
     <div className="space-y-6 p-6">
-      <GeoNav base={base} active="sources" />
       <SourcesTabs base={base} active="websites" />
       {res.error && <p className="text-xs text-rose-700">{res.error}</p>}
       {d && (
