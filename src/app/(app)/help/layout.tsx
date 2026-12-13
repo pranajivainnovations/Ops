@@ -13,7 +13,10 @@ export const HELP_PAGES = [
   { href: "/help/rewards", label: "Rewards & wallet", blurb: "Customer credit — what gives it, what you control, what to say on the phone" },
   { href: "/help/instagram", label: "Instagram", blurb: "Comment campaigns, the comment inbox, DMs and AI replies for @pranajiva.in" },
   { href: "/help/operations", label: "Operations", blurb: "Daily tasks, setup, secrets, deployment" },
-  { href: "/help/seo", label: "Search & SEO", blurb: "Sitemap, robots, Search Console — getting found by Google and AI" },
+  { href: "/help/seo", label: "Search & SEO setup", blurb: "CrossFriend: sitemap, robots, Search Console — the one-time setup for getting found" },
+  { href: "/help/search-ai", label: "Search & AI — start here", blurb: "PranaJiva: the rules, a training path, the daily and weekly routine, the SEO health check, glossary" },
+  { href: "/help/geo", label: "AI answers (GEO)", blurb: "PranaJiva: the weekly AI benchmark — runs, answers, app captures, competitors, sources, facts, keywords" },
+  { href: "/help/product-growth", label: "Product growth", blurb: "PranaJiva: readiness, improvements and their 7/14/28-day reviews, ingredient links, holds, Business Impact" },
   { href: "/help/troubleshooting", label: "Troubleshooting", blurb: "Symptoms, causes, where to look" },
   { href: "/help/reference", label: "Reference", blurb: "Routes, limits, environment, known gaps" },
 ] as const
