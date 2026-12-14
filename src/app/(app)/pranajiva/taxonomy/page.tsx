@@ -24,8 +24,9 @@ export const dynamic = "force-dynamic"
  * pillars in code. It differs where the brands differ — a PranaJiva product has one home plus any
  * number of "also in" places, so placements are their own rows (lib/pranajiva/taxonomy.ts).
  *
- * The storefront does not read this yet. Every screen says so, because an edit here that seemed to do
- * nothing on pranajiva.in would otherwise look broken.
+ * pranajiva.in renders from this since the switch-over (14 Dec 2026): pillar and sub-group pages,
+ * breadcrumbs, the homepage tiles, the Journey, search, the sitemap and llms.txt. Saves show on the
+ * site within five minutes.
  */
 
 const TABS = [
@@ -64,8 +65,8 @@ export default async function PranajivaTaxonomyPage({
       <header className="border-b border-slate-200 bg-white px-6 py-4">
         <h1 className="text-base font-bold text-slate-900">Taxonomy</h1>
         <p className="mt-0.5 text-xs text-slate-500">
-          Pillars, sub-groups and where each product sits. Not yet used by pranajiva.in — the website
-          switches over in a separate, approved step.{" "}
+          Pillars, sub-groups and where each product sits. Live on pranajiva.in: saves show on the site
+          within five minutes.{" "}
           <Link href="/help/pranajiva-taxonomy" className="font-semibold text-slate-700 underline">
             How this works
           </Link>
@@ -290,7 +291,11 @@ function Products({
                           No home
                         </span>
                       )}
-                      <span className="text-slate-400">Website shelf today: {product.collectionTitle ?? "none"}</span>
+                      {isLive(product) && (
+                        <a href={`https://pranajiva.in/shop/${product.handle}`} target="_blank" rel="noreferrer" className="text-slate-400 underline">
+                          View on site
+                        </a>
+                      )}
                     </div>
                   </td>
                   <td className="min-w-[340px] px-4 py-3">
@@ -397,8 +402,8 @@ async function Audit({ t, findings }: { t: Taxonomy; findings: ReturnType<typeof
         <div className="border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold text-slate-900">To fix</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {mapped} of {total} products have a home. &ldquo;Fix&rdquo; would be wrong on the website after the
-            switch-over; &ldquo;Check&rdquo; works but is probably not what was meant.
+            {mapped} of {total} products have a home. &ldquo;Fix&rdquo; is wrong on the website now;
+            &ldquo;Check&rdquo; works but is probably not what was meant.
           </p>
         </div>
         {findings.length === 0 ? (

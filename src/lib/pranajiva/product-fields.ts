@@ -38,6 +38,8 @@ export interface FieldSpec {
   help?: string
   /** Seed values for a free-text field with a settled vocabulary. Never enforced. */
   options?: string[]
+  /** Shown but not editable here: another screen owns the value. Never sent on save. */
+  readOnly?: boolean
 }
 
 export interface FieldGroup {
@@ -90,9 +92,9 @@ export const FIELD_GROUPS: FieldGroup[] = [
       {
         key: "wellness_category",
         label: "Wellness category",
-        help: "Not shown as text. Used for the wellness journey on the site and in the product details sent to Google.",
+        help: "Set automatically to the product's home pillar whenever it is saved in PranaJiva → Taxonomy (or in the Pillars panel below). Shown as the small category label on product cards.",
         kind: "text",
-        options: ["Glow Care", "Nutrition", "Ayurveda", "Intimate Wellness", "Gifting"],
+        readOnly: true,
       },
       {
         key: "product_family",

@@ -3,6 +3,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 
 import {
+  addressBlockers,
   auditTaxonomy,
   buildPreview,
   checkSlug,
@@ -115,6 +116,16 @@ test("retiring is blocked only by live products whose home depends on it", () =>
   // A draft's home does not block.
   t.placements.push({ productId: "draft", pillarId: "w", subgroupId: "oils", isHome: true })
   assert.deepEqual(retireBlockers(t, "subgroup", "oils"), [])
+})
+
+test("a web address with live products on it cannot change", () => {
+  const t = base()
+  // Massage Oils shows the live breast oil as an also-in: its address is live.
+  assert.deepEqual(addressBlockers(t, "subgroup", "oils").map((p) => p.id), ["breast"])
+  assert.deepEqual(addressBlockers(t, "pillar", "pc").map((p) => p.id).sort(), ["beet", "breast"])
+  // A draft alone does not make an address live.
+  t.placements.push({ productId: "draft", pillarId: "w", subgroupId: "face", isHome: true })
+  assert.deepEqual(addressBlockers(t, "subgroup", "face").map((p) => p.id), ["beet"])
 })
 
 test("a pair in use by any placement cannot be removed", () => {

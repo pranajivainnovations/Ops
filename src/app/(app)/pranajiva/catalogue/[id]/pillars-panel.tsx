@@ -9,7 +9,8 @@ import { PlacementForm } from "../../taxonomy/forms"
  * the same action and rules as PranaJiva → Taxonomy → Product mapping.
  *
  * Outside the held-product fieldset on purpose, like Priority: a placement is OPS's own record and
- * doesn't touch the product. The website doesn't read it until the switch-over, which the note says.
+ * only touches the product's wellness_category label, which follows the home pillar. The website
+ * reads placements since the switch-over (14 Dec 2026).
  */
 export default async function PillarsPanel({ productId }: { productId: string }) {
   const t = await loadTaxonomyIfReady()
@@ -36,8 +37,8 @@ function Body({ t, productId }: { t: NonNullable<Awaited<ReturnType<typeof loadT
   return (
     <>
       <p className="mt-1 text-[11px] text-slate-500">
-        One home (sets the breadcrumb) and any other places to show it. Used by the website after the
-        switch-over. <Link href="/pranajiva/taxonomy" className="font-semibold text-slate-700 underline">Taxonomy</Link>
+        One home (sets the breadcrumb and the category label) and any other places to show it. The
+        website shows changes within five minutes. <Link href="/pranajiva/taxonomy" className="font-semibold text-slate-700 underline">Taxonomy</Link>
       </p>
       {!home && isLive(product) && (
         <p className="mt-2 text-[11px] font-semibold text-rose-700">This live product has no home yet.</p>

@@ -61,17 +61,8 @@ export default function NewProductForm({
             </select>
           </label>
 
-          <label className="block">
-            <span className="text-xs font-semibold text-slate-700">Wellness category</span>
-            <input name="wellnessCategory" list="wc" placeholder="Glow Care" className={box} />
-            <datalist id="wc">
-              <option value="Glow Care" />
-              <option value="Nutrition" />
-              <option value="Ayurveda" />
-              <option value="Intimate Wellness" />
-              <option value="Gifting" />
-            </datalist>
-          </label>
+          {/* Wellness category is no longer typed here: it is set from the product's home pillar
+              when it is placed in PranaJiva → Taxonomy. */}
 
           <label className="block">
             <span className="text-xs font-semibold text-slate-700">Variant name</span>

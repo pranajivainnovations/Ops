@@ -5,10 +5,11 @@
  * Tables: pranajiva.taxonomy_pillars, taxonomy_subgroups, taxonomy_pairs, product_placements,
  * taxonomy_changes (backend migration 1733100000000-PranajivaTaxonomy). OPS writes them directly,
  * as it does crossfriend.* and pranajiva.product_controls: they are OPS's own records, and no Medusa
- * service, hook or index reads them. Products themselves are only read here, never changed.
+ * service, hook or index reads them. The one product field written here is metadata.wellness_category,
+ * kept equal to the home pillar's name (alignWellnessCategory).
  *
- * The storefront does not read these tables yet. Until the switch-over, nothing saved here changes
- * pranajiva.in.
+ * pranajiva.in reads these tables through the backend (GET /store/pranajiva/taxonomy) since the
+ * switch-over on 14 Dec 2026; a save reaches the site within five minutes.
  */
 
 import type { PoolClient } from "pg"
@@ -16,6 +17,7 @@ import type { PoolClient } from "pg"
 import { getDbPool } from "@/lib/db"
 import { BRAND_FILTER } from "@/lib/pranajiva/catalogue"
 import {
+  addressBlockers,
   checkSlug,
   isHamper,
   namesOf,
@@ -213,8 +215,11 @@ export async function addEntry(kind: Kind, form: FormData, by: Actor): Promise<s
 }
 
 /**
- * Save a pillar's or sub-group's details. The slug can change freely until the storefront reads the
- * taxonomy; after the switch-over a changed slug must also get a redirect (switch-over plan).
+ * Save a pillar's or sub-group's details.
+ *
+ * pranajiva.in reads the taxonomy (switch-over, 14 Dec 2026), so the slug is a live web address.
+ * It can change only while no live product is shown under it; after that the old address would be
+ * a dead link in Google. A renamed pillar also renames the category label on its products.
  */
 export async function updateEntry(kind: Kind, id: string, form: FormData, by: Actor): Promise<string> {
   const { table, label } = KINDS[kind]
@@ -226,6 +231,15 @@ export async function updateEntry(kind: Kind, id: string, form: FormData, by: Ac
     if (!before) throw new TaxonomyError(`That ${label.toLowerCase()} no longer exists. Reload the page.`)
     const taken = (await db.query(`SELECT slug FROM ${table} WHERE id <> $1`, [id])).rows.map((r) => r.slug as string)
     const slug = checkSlug(String(form.get("slug") ?? "").trim() || before.slug, taken, label)
+    if (slug !== before.slug) {
+      const blockers = addressBlockers(await loadTaxonomy(db), kind, id)
+      if (blockers.length) {
+        throw new TaxonomyError(
+          `The web address of ${before.name} can't change while live products are shown on it (${namesOf(blockers)}): ` +
+            `/${before.slug} is already linked and in Google. Change the name instead; the address can stay.`
+        )
+      }
+    }
 
     const common = {
       name,
@@ -255,6 +269,7 @@ export async function updateEntry(kind: Kind, id: string, form: FormData, by: Ac
       [...cols.map((c) => fields[c]), by.id, id]
     )
     const changed = cols.filter((c) => JSON.stringify(before[c] ?? null) !== JSON.stringify(fields[c] ?? null))
+    if (kind === "pillar" && changed.includes("name")) await alignWellnessCategory(db, null)
     if (changed.length) {
       const pick = (o: Record<string, unknown>) => Object.fromEntries(changed.map((c) => [c, o[c] ?? null]))
       await log(db, by, kind, id, "update", `Edited ${label.toLowerCase()} ${name}: ${changed.join(", ").replace(/_/g, " ")}`, pick(before), pick(fields))
@@ -320,6 +335,27 @@ export async function setPair(pillarId: string, subgroupId: string, on: boolean,
   })
 }
 
+/**
+ * Keep each product's metadata.wellness_category equal to its home pillar's name.
+ *
+ * The storefront shows that field as the category label on product cards, the cart and the product
+ * page, and it is frozen onto cart lines. It is written here, in the same transaction as the
+ * placement or the pillar rename, so it cannot drift; the catalogue editor shows it read-only.
+ * Products with no home keep whatever they had (hampers: "Gifting").
+ */
+async function alignWellnessCategory(db: Db, productIds: string[] | null): Promise<void> {
+  await db.query(
+    `UPDATE product p
+        SET metadata = jsonb_set(COALESCE(p.metadata, '{}'::jsonb), '{wellness_category}', to_jsonb(tp.name::text))
+       FROM pranajiva.product_placements pl
+       JOIN pranajiva.taxonomy_pillars tp ON tp.id = pl.pillar_id
+      WHERE pl.product_id = p.id AND pl.is_home
+        AND ($1::text[] IS NULL OR p.id = ANY($1::text[]))
+        AND COALESCE(p.metadata->>'wellness_category', '') <> tp.name`,
+    [productIds]
+  )
+}
+
 /** Replace one product's placements with what the form sent, after the rules in planPlacements. */
 async function writePlacements(db: Db, t: Taxonomy, productId: string, input: PlacementInput, by: Actor): Promise<boolean> {
   const product = t.products.find((p) => p.id === productId)
@@ -344,6 +380,7 @@ async function writePlacements(db: Db, t: Taxonomy, productId: string, input: Pl
       [p.productId, p.pillarId, p.subgroupId, p.isHome, i, by.id]
     )
   }
+  await alignWellnessCategory(db, [productId])
   await log(
     db,
     by,
@@ -362,7 +399,7 @@ export async function savePlacements(productId: string, input: PlacementInput, b
     await db.query(`SELECT pg_advisory_xact_lock(hashtext('pranajiva.product_placements'))`)
     const t = await loadTaxonomy(db)
     const changed = await writePlacements(db, t, productId, input, by)
-    return changed ? "Placement saved. The website will use it after the switch-over." : "No changes to save."
+    return changed ? "Placement saved. The website shows it within five minutes." : "No changes to save."
   })
 }
 

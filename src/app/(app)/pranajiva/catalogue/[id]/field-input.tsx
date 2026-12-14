@@ -42,6 +42,18 @@ export default function FieldInput({
   const box =
     "mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
 
+  if (spec.readOnly) {
+    return (
+      <div className="py-2">
+        {label}
+        <p id={id} className="mt-1 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+          {initial || <span className="text-slate-400">Not set</span>}
+        </p>
+        {help}
+      </div>
+    )
+  }
+
   if (spec.kind === "boolean") {
     return (
       <div className="py-2">

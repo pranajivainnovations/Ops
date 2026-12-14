@@ -84,7 +84,6 @@ export async function createProduct(
       handle: String(formData.get("handle") ?? ""),
       description: String(formData.get("description") ?? ""),
       collectionId: String(formData.get("collectionId") ?? "") || undefined,
-      wellnessCategory: String(formData.get("wellnessCategory") ?? "") || undefined,
       variantTitle: String(formData.get("variantTitle") ?? ""),
       sku: String(formData.get("sku") ?? ""),
       priceRupees: String(formData.get("priceRupees") ?? ""),
@@ -125,6 +124,8 @@ export async function saveProduct(
   const metadata: Record<string, unknown> = {}
   for (const group of FIELD_GROUPS) {
     for (const field of group.fields) {
+      /* Owned by another screen (the taxonomy writes wellness_category): never overwritten here. */
+      if (field.readOnly) continue
       const raw = formData.get(`meta.${field.key}`)
       /* Absent from the form entirely — not shown, so not ours to change. */
       if (raw === null) continue

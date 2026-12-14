@@ -12,9 +12,11 @@ export default function PranajivaTaxonomyHelpPage() {
         intro="How PranaJiva's products are organised: pillars, sub-groups, and where each product sits. Managed at PranaJiva → Taxonomy, without code or deploys."
       />
 
-      <Callout tone="warn" title="Not on the website yet">
-        pranajiva.in does not read the taxonomy yet. Edits here are safe to make and change nothing on the site
-        until the switch-over, which is planned and approved separately.
+      <Callout tone="warn" title="This is live on the website">
+        pranajiva.in builds its pillar pages (/collections/&lt;pillar&gt; and /collections/&lt;pillar&gt;/&lt;sub-group&gt;),
+        product breadcrumbs, the homepage pillar tiles, the Journey, search, the sitemap and llms.txt from the
+        taxonomy. A save shows on the site within five minutes. A pillar or sub-group with no live products is
+        shown as &ldquo;Not on sale yet&rdquo; and kept out of Google until something is on it.
       </Callout>
 
       <Section title="Three things">
@@ -60,8 +62,9 @@ export default function PranajivaTaxonomyHelpPage() {
 
       <Section title="Web addresses">
         <p>
-          Each pillar and sub-group has a web address (slug). Until the switch-over it can change freely. After it,
-          changing one means the old address needs a redirect so Google keeps the page&rsquo;s ranking.
+          Each pillar and sub-group has a web address (slug). It can change only while no live product is shown
+          under it: once one is, the address is linked and in Google, so OPS refuses the change. Rename it
+          instead; the address can stay. The old Glow Care and category addresses redirect to the new pages.
         </p>
       </Section>
     </>

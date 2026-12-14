@@ -221,6 +221,18 @@ export function retireBlockers(t: Taxonomy, kind: "pillar" | "subgroup", id: str
   return t.products.filter((p) => ids.has(p.id) && isLive(p))
 }
 
+/**
+ * Live products whose page on pranajiva.in sits under this pillar or sub-group (home or also-in).
+ * While there are any, the web address (slug) cannot change: the old address is linked and indexed,
+ * and the site has no way to know where it went.
+ */
+export function addressBlockers(t: Taxonomy, kind: "pillar" | "subgroup", id: string): TaxProduct[] {
+  const ids = new Set(
+    t.placements.filter((p) => (kind === "pillar" ? p.pillarId : p.subgroupId) === id).map((p) => p.productId)
+  )
+  return t.products.filter((p) => ids.has(p.id) && isLive(p))
+}
+
 /** Every product placed in a pair (live or draft, home or also-in). A pair in use cannot be removed. */
 export function unpairBlockers(t: Taxonomy, pillarId: string, subgroupId: string): TaxProduct[] {
   const ids = new Set(
