@@ -15,6 +15,7 @@ import { SectionHeader } from "../../_components/section"
 import { PriorityPanel, SizesPanel } from "./growth-panels"
 import { IngredientLinksCard } from "./ingredient-links-card"
 import { ProductTabs, type ProductTab } from "./product-tabs"
+import PillarsPanel from "./pillars-panel"
 import ProductForm from "./product-form"
 import ReadinessPanel from "./readiness-panel"
 import VisibilityPanel from "./visibility-panel"
@@ -153,6 +154,7 @@ export default async function ProductPage({
               </Link>
             </section>
             <IngredientLinksCard productId={product.id} ingredients={product.metadata.ingredients} links={links} registry={registry} />
+            <PillarsPanel productId={product.id} />
             <PriorityPanel
               productId={product.id}
               priority={controls?.priority ?? DEFAULT_PRIORITY}

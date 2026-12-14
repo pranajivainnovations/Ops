@@ -1,4 +1,5 @@
 import { getDbPool } from "@/lib/db"
+import { cellClass, MatrixGrid } from "../_components/matrix-grid"
 import {
   addOccasion,
   addProductType,
@@ -100,87 +101,39 @@ export default async function TaxonomyPage() {
               Add at least one occasion and one product type below.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200">
-                    <th className="sticky left-0 bg-white px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Occasion
-                    </th>
-                    {types.map((t) => (
-                      <th key={t.type_id} className="px-3 py-3 text-center">
-                        <span
-                          className={`block text-lg leading-none ${t.is_active ? "" : "opacity-30"}`}
-                        >
-                          {t.emoji ?? "•"}
-                        </span>
-                        <span
-                          className={`mt-1 block text-[11px] font-semibold ${
-                            t.is_active ? "text-slate-700" : "text-slate-300 line-through"
-                          }`}
-                        >
-                          {t.label}
-                        </span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {occasions.map((o) => (
-                    <tr key={o.collection_id} className={o.is_active ? "" : "bg-slate-50/60"}>
-                      <th
-                        scope="row"
-                        className="sticky left-0 bg-inherit px-5 py-2.5 text-left font-medium"
-                      >
-                        <span className="mr-1.5">{o.emoji}</span>
-                        <span
-                          className={
-                            o.is_active ? "text-slate-900" : "text-slate-400 line-through"
-                          }
-                        >
-                          {o.label}
-                        </span>
-                        <span className="ml-1.5 font-mono text-[11px] font-normal text-slate-400">
-                          /{o.handle}
-                        </span>
-                      </th>
-                      {types.map((t) => {
-                        const on = paired.has(`${o.collection_id}|${t.type_id}`)
-                        const live = on && o.is_active && t.is_active
-                        return (
-                          <td key={t.type_id} className="px-3 py-2 text-center">
-                            <form
-                              action={setMatrixPairing.bind(null, o.collection_id, t.type_id, !on)}
-                            >
-                              <button
-                                type="submit"
-                                aria-label={`${on ? "Remove" : "Add"} ${t.label} on ${o.label}`}
-                                title={
-                                  on && !live
-                                    ? "Paired, but hidden because the type or occasion is retired"
-                                    : on
-                                      ? "Paired — click to remove"
-                                      : "Not paired — click to add"
-                                }
-                                className={`h-7 w-7 rounded-md border text-sm font-bold transition ${
-                                  live
-                                    ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600"
-                                    : on
-                                      ? "border-slate-300 bg-slate-200 text-slate-400"
-                                      : "border-slate-200 bg-white text-transparent hover:border-amber-400 hover:bg-amber-50"
-                                }`}
-                              >
-                                ✓
-                              </button>
-                            </form>
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <MatrixGrid
+              rowsLabel="Occasion"
+              rows={occasions.map((o) => ({
+                id: o.collection_id,
+                label: o.label,
+                mark: o.emoji,
+                hint: `/${o.handle}`,
+                active: o.is_active,
+              }))}
+              columns={types.map((t) => ({ id: t.type_id, label: t.label, mark: t.emoji, active: t.is_active }))}
+              cell={(row, column) => {
+                const on = paired.has(`${row.id}|${column.id}`)
+                const live = on && row.active && column.active
+                return (
+                  <form action={setMatrixPairing.bind(null, row.id, column.id, !on)}>
+                    <button
+                      type="submit"
+                      aria-label={`${on ? "Remove" : "Add"} ${column.label} on ${row.label}`}
+                      title={
+                        on && !live
+                          ? "Paired, but hidden because the type or occasion is retired"
+                          : on
+                            ? "Paired — click to remove"
+                            : "Not paired — click to add"
+                      }
+                      className={cellClass(live ? "live" : on ? "paired-hidden" : "off")}
+                    >
+                      ✓
+                    </button>
+                  </form>
+                )
+              }}
+            />
           )}
 
           {/* What the storefront will actually render, so the consequence of an edit is visible

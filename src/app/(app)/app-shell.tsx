@@ -193,6 +193,8 @@ const BRANDS: Brand[] = [
         items: [
           // The live catalogue: what is on pranajiva.in.
           { href: "/pranajiva/catalogue", label: "Catalogue", icon: "tag" },
+          // Pillars, sub-groups and where each product sits (pranajiva.* taxonomy tables).
+          { href: "/pranajiva/taxonomy", label: "Taxonomy", icon: "grid" },
           { href: "/pranajiva/ingredient-links", label: "Ingredient links", icon: "leaf" },
           { href: "/pranajiva/formulas", label: "Formulas", icon: "flask" },
           // Eighteen research concepts from Drive — not what is on the site.
