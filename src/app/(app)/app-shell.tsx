@@ -195,6 +195,8 @@ const BRANDS: Brand[] = [
           { href: "/pranajiva/catalogue", label: "Catalogue", icon: "tag" },
           // Pillars, sub-groups and where each product sits (pranajiva.* taxonomy tables).
           { href: "/pranajiva/taxonomy", label: "Taxonomy", icon: "grid" },
+          // What is inside each gift hamper, and whether its saving is shown (pranajiva.hamper_*).
+          { href: "/pranajiva/hampers", label: "Hamper contents", icon: "store" },
           { href: "/pranajiva/ingredient-links", label: "Ingredient links", icon: "leaf" },
           { href: "/pranajiva/formulas", label: "Formulas", icon: "flask" },
           // Eighteen research concepts from Drive — not what is on the site.
@@ -205,6 +207,8 @@ const BRANDS: Brand[] = [
         label: "Content",
         accent: "amber",
         items: [
+          // pranajiva.in's front page: versions, preview, publish (pranajiva.homepage_versions).
+          { href: "/pranajiva/homepage", label: "Homepage", icon: "image" },
           // The Knowledge editor (Sanity Studio in OPS) for pranajiva.in/knowledge.
           { href: "/pranajiva/knowledge", label: "Write articles", icon: "docs" },
           { href: "/pranajiva/content", label: "Content pipeline", icon: "docs" },
