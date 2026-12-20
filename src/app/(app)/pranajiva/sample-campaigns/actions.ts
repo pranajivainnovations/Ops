@@ -67,6 +67,10 @@ export async function saveSampleCampaign(id: string | null, f: CampaignForm): Pr
   for (const v of [totalCap, dailyCap, windowDays]) if (typeof v === "string") return { error: v }
   if ((windowDays as number) > 365) return { error: "Conversion window can be at most 365 days." }
 
+  if (id && dailyCap === null && (await listCampaigns()).some((c) => c.id === id && c.state === "active")) {
+    return { error: "This campaign is on, so it needs a daily cap." }
+  }
+
   const startsOn = f.startsOn.trim() || null
   const endsOn = f.endsOn.trim() || null
   if ((startsOn && !DATE.test(startsOn)) || (endsOn && !DATE.test(endsOn))) return { error: "Dates must be YYYY-MM-DD." }
@@ -124,6 +128,7 @@ export async function moveSampleCampaign(id: string, move: CampaignMove): Promis
     if (!c) return { error: "That campaign no longer exists." }
     if (!c.products.length) return { error: "Choose at least one product and save before switching it on." }
     if (c.totalCap === null || c.totalCap < 1) return { error: "Set a total cap of at least 1 and save before switching it on." }
+    if (c.dailyCap === null) return { error: "Set a daily cap and save before switching it on. Without one, every sample can go in a few minutes." }
     if (!c.offerText.trim()) return { error: "Say what the customer receives and save before switching it on." }
   }
 

@@ -232,6 +232,24 @@ const BRANDS: Brand[] = [
       },
     ],
   },
+  {
+    /* Its own tab because one person is one account across both brands. Read-only. */
+    key: "customers",
+    label: "Customers",
+    home: "/customers",
+    initials: "CU",
+    logo: "bg-gradient-to-br from-sky-500 to-indigo-600",
+    groups: [
+      {
+        label: "People",
+        accent: "teal",
+        items: [
+          { href: "/customers", label: "Dashboard", icon: "grid", exact: true },
+          { href: "/customers/all", label: "All customers", icon: "users" },
+        ],
+      },
+    ],
+  },
 ]
 
 /**
@@ -416,7 +434,7 @@ function BrandSwitch({
             }`}
           >
             <span
-              className={`flex h-4 w-4 items-center justify-center rounded text-[8px] font-bold text-white ${
+              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-[8px] font-bold text-white ${
                 isActive ? brand.logo : "bg-slate-400"
               }`}
             >
@@ -433,10 +451,13 @@ function BrandSwitch({
 export default function AppShell({
   children,
   boardUnread = 0,
+  smsAlerts = [],
 }: {
   children: React.ReactNode
   /** Messages on the team board since this person last opened it. Zero hides the badge. */
   boardUnread?: number
+  /** Open SMS problems, shown on every screen: while one is open, customers may be unable to sign in. */
+  smsAlerts?: string[]
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const pathname = usePathname()
@@ -541,7 +562,18 @@ export default function AppShell({
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1">
+        {smsAlerts.length > 0 && (
+          <Link
+            href="/messaging#sms-alerts"
+            role="alert"
+            className="block border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-xs font-semibold text-rose-900 hover:bg-rose-100"
+          >
+            {smsAlerts.join(" · ")}. <span className="underline">See what to do</span>
+          </Link>
+        )}
+        {children}
+      </div>
     </div>
   )
 }

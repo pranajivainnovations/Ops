@@ -1,4 +1,5 @@
 import { getCurrentSession } from "@/lib/auth"
+import { ALERT_TITLE, openSmsAlerts, URGENT_ALERTS } from "@/lib/sms-guard"
 import { pushSchemaReady, unreadCount } from "./board/data"
 import AppShell from "./app-shell"
 
@@ -15,15 +16,19 @@ import AppShell from "./app-shell"
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   let unread = 0
+  let smsAlerts: string[] = []
 
   try {
     const session = await getCurrentSession()
     if (session?.userId && (await pushSchemaReady())) {
       unread = await unreadCount(session.userId)
     }
+    if (session?.userId) {
+      smsAlerts = (await openSmsAlerts()).filter((a) => URGENT_ALERTS.includes(a.kind)).map((a) => ALERT_TITLE[a.kind])
+    }
   } catch {
     unread = 0
   }
 
-  return <AppShell boardUnread={unread}>{children}</AppShell>
+  return <AppShell boardUnread={unread} smsAlerts={smsAlerts}>{children}</AppShell>
 }

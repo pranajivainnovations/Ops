@@ -115,7 +115,7 @@ export default async function SampleCampaignsPage() {
                 <div>
                   <dt className="font-semibold text-slate-500">Daily cap</dt>
                   <dd className="mt-0.5 text-slate-900">
-                    {c.dailyCap === null ? "None" : `${c.reservedToday} of ${c.dailyCap} used today`}
+                    {c.dailyCap === null ? "Not set. Needed before this can be switched on or changed." : `${c.reservedToday} of ${c.dailyCap} used today`}
                   </dd>
                 </div>
                 <div>

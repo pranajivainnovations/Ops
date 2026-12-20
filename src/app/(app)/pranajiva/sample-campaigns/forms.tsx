@@ -101,7 +101,7 @@ export function CampaignEditor({
           />
         </label>
         {field("totalCap", "Total cap (shared by all products)", { type: "number", hint: "e.g. 50" })}
-        {field("dailyCap", "Daily cap (optional)", { type: "number", hint: "none" })}
+        {field("dailyCap", "Daily cap (needed to switch on)", { type: "number", hint: "e.g. 10" })}
         {field("startsOn", "Start date (IST, optional)", { type: "date" })}
         {field("endsOn", "End date (IST, optional)", { type: "date" })}
       </div>

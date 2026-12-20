@@ -1,5 +1,6 @@
 import { deleteTemplate, saveFlow, saveOrderNotifyRule, saveTemplate } from "./actions"
 import OrderSmsTest from "./order-sms-test"
+import SmsGuardPanel from "./sms-guard-panel"
 import TestPanel from "./test-panel"
 import { FLOW_LIMITS, getFlows, getOrderNotifyRules, getOwnerAlertHistory, getTemplates } from "./data"
 
@@ -81,6 +82,8 @@ export default async function MessagingPage({
           and spend money, so it lives in the backend environment with the other credentials. Everything
           here — headers, templates, timings and limits — takes effect without a deploy.
         </p>
+
+        <SmsGuardPanel />
 
         {/* ── Flows ──────────────────────────────────────────────────────────────────────────── */}
         <section className="mb-10">

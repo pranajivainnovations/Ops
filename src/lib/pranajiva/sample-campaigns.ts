@@ -1,4 +1,5 @@
 import { getDbPool } from "@/lib/db"
+import { GENUINE_ORDER_SQL } from "@/lib/genuine-orders"
 import { buildReports, campaignCost, type CampaignReport, type CostReport, type ReportOrder, type ReportRequest } from "./sample-campaign-report"
 
 /**
@@ -196,11 +197,7 @@ export const REPORT_ORDERS_SQL = `
     FROM orders.orders o
     LEFT JOIN customer cu ON cu.id = o.customer_id
    WHERE o.brand = 'pranajiva'
-     AND o.payment_status = 'paid'
-     AND o.status <> 'cancelled'
-     AND NOT EXISTS (
-       SELECT 1 FROM seo.order_exclusions e JOIN seo.sites s ON s.id = e.site_id
-        WHERE s.slug = 'pranajiva' AND e.order_id = o.id AND e.restored_at IS NULL)
+     AND ${GENUINE_ORDER_SQL}
      AND (o.customer_id IN (SELECT customer_id FROM ids WHERE customer_id IS NOT NULL)
           OR right(regexp_replace(COALESCE(cu.phone, ''), '\\D', '', 'g'), 10) IN (SELECT phone FROM ids))`
 
