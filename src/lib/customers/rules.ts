@@ -8,6 +8,8 @@
  * campaigns and cross-selling read a segment by its key.
  */
 
+import type { Joining, OrderSource, Permission, Touch } from "./intel"
+
 export type Brand = "crossfriend" | "pranajiva"
 export const BRAND_LABEL: Record<Brand, string> = { crossfriend: "CrossFriend", pranajiva: "PranaJiva" }
 
@@ -21,6 +23,12 @@ export interface CustomerOrder {
   test: boolean
   /** Paid, not cancelled, not a test. */
   genuine: boolean
+  /** Refunds recorded against it; net = payable minus this. */
+  refundedPaise?: number
+  /** Where the visit that placed it came from (orders.order_attribution); absent = not captured. */
+  source?: OrderSource | null
+  /** Catalogue products in it, by handle. */
+  handles?: string[]
 }
 
 export interface CustomerSample {
@@ -30,6 +38,8 @@ export interface CustomerSample {
   deliveredAt: string | null
   /** Declined or cancelled. */
   released: boolean
+  /** The parcel's printed QR token. */
+  qrToken?: string | null
 }
 
 export interface Customer {
@@ -49,6 +59,12 @@ export interface Customer {
   samples: CustomerSample[]
   /** Marketing permission, held separately for each brand. */
   consent: Record<Brand, boolean>
+  /** How they joined, kept beyond the 90-day sign-in log (crm.customer_joining). */
+  joining?: Joining | null
+  /** Where their visits came from at registration and sample requests (crm.customer_touches). */
+  touches?: Touch[]
+  /** Current marketing permission per brand, channel and scope (crm.consent_current). */
+  permissions?: Permission[]
 }
 
 const DAY = 86_400_000

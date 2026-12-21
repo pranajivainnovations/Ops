@@ -4,6 +4,7 @@ import { getOrder } from "@/lib/pranajiva/orders"
 
 import {
   buildGuides,
+  QR_TOKEN,
   EMPTY_SETTINGS,
   type CatalogueProduct,
   outstandingPaise,
@@ -87,7 +88,8 @@ export const ORDER_ITEMS_SQL = `
 export const SAMPLE_SQL = `
   SELECT s.id::text, s.name, s.phone, s.product_handle, s.address_line1, s.address_line2, s.landmark,
          s.city, s.state, s.pincode, s.status, s.created_at, p.title AS product_title,
-         sc.ref AS campaign_ref
+         sc.ref AS campaign_ref,
+         to_jsonb(s)->>'qr_token' AS qr_token
     FROM support.sample_requests s
     LEFT JOIN product p ON p.handle = s.product_handle AND p.deleted_at IS NULL
     LEFT JOIN support.sample_campaigns sc ON sc.id = s.campaign_id
@@ -164,7 +166,8 @@ export async function orderKitRecord(id: string): Promise<KitRecord | null> {
     return { title: r.title, qty: Number(r.qty), handle: p?.handle ?? null, productTitle: p?.title ?? null }
   })
 
-  const { guides, gaps } = buildGuides(items, await catalogue(), "order")
+  const { rows: tok } = await getDbPool().query(`SELECT to_jsonb(o)->>'qr_token' AS t FROM orders.orders o WHERE o.id = $1`, [order.id])
+  const { guides, gaps } = buildGuides(items, await catalogue(), "order", undefined, tok[0]?.t ?? null)
 
   const a = order.address ?? {}
   const ref = `#${order.displayId}`
@@ -197,10 +200,11 @@ export async function orderKitRecord(id: string): Promise<KitRecord | null> {
  * campaign reference only — no request id, name or number — so it identifies the campaign, not the
  * person.
  */
-export function sampleFullSize(handle: string, title: string | null, campaignRef: string) {
+export function sampleFullSize(handle: string, title: string | null, campaignRef: string, token?: string | null) {
   const q = new URLSearchParams({ utm_source: "sample", utm_medium: "print_kit", utm_campaign: campaignRef })
   return {
-    url: `https://pranajiva.in/shop/${encodeURIComponent(handle)}?${q.toString()}`,
+    /* With the parcel's token: counted, then forwarded to this same page and tags (+ utm_content). */
+    url: token && QR_TOKEN.test(token) ? `https://pranajiva.in/k/${token}/${encodeURIComponent(handle)}?l=full` : `https://pranajiva.in/shop/${encodeURIComponent(handle)}?${q.toString()}`,
     productName: title ? plainName(title) : handle,
     campaignRef,
   }
@@ -213,7 +217,7 @@ export async function sampleKitRecord(id: string): Promise<KitRecord | null> {
   if (!s) return null
 
   const ref = `S-${s.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`
-  const { guides, gaps } = buildGuides([{ handle: s.product_handle }], await catalogue(), "sample", s.campaign_ref ?? undefined)
+  const { guides, gaps } = buildGuides([{ handle: s.product_handle }], await catalogue(), "sample", s.campaign_ref ?? undefined, s.qr_token)
   return {
     kind: "sample",
     ref,
@@ -240,7 +244,7 @@ export async function sampleKitRecord(id: string): Promise<KitRecord | null> {
     guides,
     guideGaps: gaps,
     dueInPaise: 0,
-    fullSize: s.campaign_ref ? sampleFullSize(s.product_handle, s.product_title, s.campaign_ref) : null,
+    fullSize: s.campaign_ref ? sampleFullSize(s.product_handle, s.product_title, s.campaign_ref, s.qr_token) : null,
     blocked:
       s.status === "approved" || s.status === "dispatched"
         ? null

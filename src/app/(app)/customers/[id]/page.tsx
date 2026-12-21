@@ -2,6 +2,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { SectionHeader, StatCard } from "../../pranajiva/_components/section"
 import { customerTimeline, loadCustomers } from "@/lib/customers/data"
+import { consentHistory } from "@/lib/customers/intel-data"
+import { acquisitionSource, BRAND_LABEL, CHANNEL_LABEL, CHANNELS, channelKey, channelLabel, journey, mayContact, STAGE_LABEL, type Source } from "@/lib/customers/intel"
 import { genuineOrders, realOrders, SEGMENTS, spentPaise, type SegmentKey } from "@/lib/customers/rules"
 import { ist } from "@/lib/ist"
 import { BrandChips, Panel, rupees } from "../parts"
@@ -18,15 +20,31 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const timeline = await customerTimeline(c)
   const now = new Date()
   const groups = SHOWN.filter((k) => SEGMENTS[k].is(c, now))
+  const history = await consentHistory(c.id)
+  const steps = journey(c)
+  const sourceText = (s: Source) => (s.cls === "not_captured" ? "Not captured" : channelLabel(channelKey(s)))
+  const first = acquisitionSource(c, null, "first")
+  const latest = acquisitionSource(c, null, "latest")
+  const j = c.joining
+  const joined =
+    !j || j.confidence === "unknown"
+      ? "Not on record"
+      : j.confidence === "confirmed" && j.brand
+        ? `${BRAND_LABEL[j.brand]} (confirmed by their first sign-in)`
+        : j.earliestBrand
+          ? `${BRAND_LABEL[j.earliestBrand]} (earliest seen, from ${j.earliestEvidence ?? "activity"}; not confirmed)`
+          : "Not on record"
+  const allowed = (b: "crossfriend" | "pranajiva") => CHANNELS.filter((ch) => mayContact(c, b, ch)).map((ch) => CHANNEL_LABEL[ch])
 
   const facts: Array<[string, React.ReactNode]> = [
     ["Mobile", c.phone || "—"],
     ["Email", c.email || "Not given"],
     ["Place", c.pincode ? [c.district, c.state, c.pincode].filter(Boolean).join(", ") : "No address yet"],
     ["Brands used", <BrandChips key="b" brands={c.brands} />],
-    ["Came from", "Not captured"],
-    ["CrossFriend marketing", c.consent.crossfriend ? "Yes" : "No"],
-    ["PranaJiva marketing", c.consent.pranajiva ? "Yes" : "No"],
+    ["Joined on", joined],
+    ["Came from", first.cls === latest.cls && channelKey(first) === channelKey(latest) ? sourceText(first) : `${sourceText(first)} first, ${sourceText(latest)} when they signed up`],
+    ["CrossFriend may contact on", allowed("crossfriend").join(", ") || (c.consent.crossfriend ? "Yes, channel not stated" : "No")],
+    ["PranaJiva may contact on", allowed("pranajiva").join(", ") || (c.consent.pranajiva ? "Yes, channel not stated" : "No")],
   ]
 
   return (
@@ -47,6 +65,18 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           <StatCard label="Total paid" value={rupees(spentPaise(c))} />
           <StatCard label="Samples asked for" value={c.samples.length} />
         </div>
+
+        <Panel title="Journey" note="Steps can be skipped. A grey step has not happened, or is not on record.">
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+            {steps.map((s) => (
+              <li key={s.stage} className={`rounded-lg border p-2.5 text-xs ${s.at ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50 text-slate-400"}`}>
+                <p className={`font-semibold ${s.at ? "text-emerald-900" : ""}`}>{STAGE_LABEL[s.stage]}</p>
+                <p className={s.at ? "text-slate-700" : ""}>{s.at ? ist(s.at, "short") : "—"}</p>
+                {s.at && s.detail && <p className="mt-0.5 break-words text-slate-500">{s.detail}</p>}
+              </li>
+            ))}
+          </ol>
+        </Panel>
 
         <div className="grid items-start gap-5 lg:grid-cols-[20rem_1fr]">
           <Panel title="Details">
@@ -89,6 +119,26 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             </ol>
           </Panel>
         </div>
+
+        {history.length > 0 && (
+          <Panel title="Marketing permission history" note="Every yes and every withdrawal, newest first, with where it was given and the wording version shown.">
+            <ol className="divide-y divide-slate-100 text-sm">
+              {history.map((h, i) => (
+                <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+                  <span className="text-slate-900">
+                    {h.action === "granted" ? "Said yes" : "Withdrew"}: {BRAND_LABEL[h.brand]}
+                    {h.scope === "cross_brand" ? " (sister-brand offers)" : ""}, {h.channel === "unspecified" ? "channel not stated" : (CHANNEL_LABEL as Record<string, string>)[h.channel] ?? h.channel}
+                    <span className="block text-xs text-slate-500">
+                      From {h.source.replace(/_/g, " ")}
+                      {h.wording ? ` · wording ${h.wording}` : ""}
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap text-xs text-slate-500">{ist(h.at, "long")}</span>
+                </li>
+              ))}
+            </ol>
+          </Panel>
+        )}
       </div>
     </div>
   )

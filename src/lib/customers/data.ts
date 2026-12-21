@@ -2,6 +2,7 @@ import "server-only"
 
 import { getDbPool } from "@/lib/db"
 import { GENUINE_ORDER_SQL, IS_TEST_ORDER_SQL } from "@/lib/genuine-orders"
+import { attachIntel } from "./intel-data"
 import { BRAND_LABEL, type Brand, type Customer } from "./rules"
 
 /**
@@ -108,6 +109,11 @@ export async function loadCustomers(): Promise<Customer[]> {
       deliveredAt: iso(s.delivered_at),
       released: s.released === true,
     })
+  }
+  await attachIntel(byId)
+  for (const c of byId.values()) {
+    /* The permission record counts too: a yes on any channel (or the earlier form's tick) for a brand. */
+    for (const p of c.permissions ?? []) if (p.allowed && p.scope === "brand") c.consent[p.brand] = true
   }
   return [...byId.values()]
 }

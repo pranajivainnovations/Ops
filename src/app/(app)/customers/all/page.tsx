@@ -3,7 +3,7 @@ import { EmptyRow, SectionHeader } from "../../pranajiva/_components/section"
 import { loadCustomers } from "@/lib/customers/data"
 import { applyFilters, genuineOrders, isSegment, readFilters, realOrders, search, segment, SEGMENTS, spentPaise, type Customer } from "@/lib/customers/rules"
 import { ist } from "@/lib/ist"
-import { BrandChips, FilterFields, INPUT, listHref, rupees, type Params } from "../parts"
+import { BrandChips, CustomerTabs, FilterFields, INPUT, listHref, rupees, type Params } from "../parts"
 
 export const dynamic = "force-dynamic"
 
@@ -40,6 +40,7 @@ export default async function AllCustomersPage({ searchParams }: { searchParams:
   return (
     <div className="flex min-h-full flex-col">
       <SectionHeader title="All customers" description={`${SEGMENTS[group].label}: ${SEGMENTS[group].meaning}.`} />
+      <CustomerTabs active="all" f={f} />
       <div className="space-y-4 p-6">
         <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
           <label className="flex min-w-52 flex-1 flex-col gap-1 text-xs font-semibold text-slate-500">

@@ -242,3 +242,11 @@ test("Guide cards: own product, hamper contents matched by name, gaps flagged, n
   assert.deepEqual(gap.gaps, ["Neem Powder"])
   assert.ok(buildKit({ ...order(), guideGaps: gap.gaps }, SETTINGS, [], NOW).problems.some((p) => p.includes("Neem Powder")))
 })
+
+test("with a parcel token the QR goes through the counted link; without one it is the plain tagged page", () => {
+  const cat = [{ handle: "herbal-body-ubtan", title: "PranaJiva Herbal Body Ubtan", metadata: { directions: "Mix a spoon with water. Apply and rinse after five minutes." } }]
+  const withToken = buildGuides([{ handle: "herbal-body-ubtan" }], cat, "sample", "pilot", "0123456789abcdef")
+  assert.equal(withToken.guides[0].url, "https://pranajiva.in/k/0123456789abcdef/herbal-body-ubtan")
+  const odd = buildGuides([{ handle: "herbal-body-ubtan" }], cat, "sample", "pilot", "not-a-token")
+  assert.equal(odd.guides[0].url, "https://pranajiva.in/shop/herbal-body-ubtan?utm_source=print_kit&utm_medium=product_guide&utm_campaign=pilot")
+})

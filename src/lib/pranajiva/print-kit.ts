@@ -131,7 +131,7 @@ export interface ProductGuide {
   when: string
   cautions: string[]
   storage: string
-  /** Product page, tagged with the kit kind only — nothing about the customer or order. */
+  /** Product page (or the parcel's QR link), tagged with the kit kind and a random parcel token only — nothing about the customer or order. */
   url: string
 }
 
@@ -157,7 +157,16 @@ export function guideSteps(v: unknown): string[] {
     .filter((s) => s.length > 12)
 }
 
-export function productPageUrl(handle: string, medium: "order" | "sample", campaign?: string): string {
+/**
+ * The QR link on a product guide. With the parcel's token (Dec 2026) it is pranajiva.in/k/<token>/<product>:
+ * the site counts the scan without cookies and forwards to this same product page with these same UTM
+ * tags plus utm_content=<token>. The token is random and says nothing about the person. Without a token
+ * (older parcels, or before the database change) the link is the plain tagged product page, as before.
+ */
+export const QR_TOKEN = /^[0-9a-f]{16}$/
+
+export function productPageUrl(handle: string, medium: "order" | "sample", campaign?: string, token?: string | null): string {
+  if (token && QR_TOKEN.test(token)) return `https://pranajiva.in/k/${token}/${encodeURIComponent(handle)}`
   const q = new URLSearchParams({ utm_source: "print_kit", utm_medium: "product_guide", utm_campaign: campaign || medium })
   return `https://pranajiva.in/shop/${encodeURIComponent(handle)}?${q.toString()}`
 }
@@ -174,7 +183,8 @@ export function buildGuides(
   items: { handle: string | null }[],
   catalogue: CatalogueProduct[],
   kind: "order" | "sample",
-  campaign?: string
+  campaign?: string,
+  token?: string | null
 ): { guides: ProductGuide[]; gaps: string[] } {
   const byHandle = new Map(catalogue.map((p) => [p.handle, p]))
   const byName = new Map(catalogue.map((p) => [nameKey(p.title), p]))
@@ -201,7 +211,7 @@ export function buildGuides(
       when: [txt(ritual.frequency), txt(ritual.time)].filter(Boolean).join(" · "),
       cautions: [txt(m.allergen), txt(m.patch_test), txt(m.safety)].filter(Boolean),
       storage: txt(m.storage),
-      url: productPageUrl(p.handle, kind, campaign),
+      url: productPageUrl(p.handle, kind, campaign, token),
     })
   }
 

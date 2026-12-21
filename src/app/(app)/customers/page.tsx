@@ -5,7 +5,7 @@ import {
   applyFilters, BRAND_LABEL, countBy, istDay, ordersToCheck, readFilters, sampleConversion, sampleDemand, segment, SEGMENTS, trend,
   type Customer, type Filters, type SegmentKey,
 } from "@/lib/customers/rules"
-import { dashboardHref, dayLabel, FilterFields, listHref, Panel, pct, Ranked, rupees, type Params } from "./parts"
+import { CustomerTabs, dashboardHref, dayLabel, FilterFields, listHref, Panel, pct, Ranked, rupees, type Params } from "./parts"
 
 export const dynamic = "force-dynamic"
 
@@ -56,6 +56,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         title="Customers"
         description="Everyone with an account, across both brands. One mobile number is one person. Test orders are left out everywhere. Click any number to see the people behind it."
       />
+      <CustomerTabs active="overview" f={f} />
       <div className="space-y-5 p-6">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <form className="flex flex-wrap items-end gap-3">
