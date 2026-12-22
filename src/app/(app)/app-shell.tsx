@@ -177,6 +177,8 @@ const BRANDS: Brand[] = [
           /* Beside orders because it is the same job — an address, and something to put in an envelope. */
           { href: "/pranajiva/samples", label: "Free samples", icon: "tag" },
           { href: "/pranajiva/sample-campaigns", label: "Sample campaigns", icon: "tag" },
+          /* What to buy and make for open orders and samples, in batches you tick off. */
+          { href: "/pranajiva/production", label: "Production", icon: "flask" },
           /* Return address, UPI payee and inserts for the printed dispatch kit. */
           { href: "/pranajiva/print-kit", label: "Print kit", icon: "printer" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */
