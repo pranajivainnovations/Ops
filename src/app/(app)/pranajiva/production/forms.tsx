@@ -7,6 +7,7 @@ import {
   deleteMaterialAction,
   deleteRecipeAction,
   saveMaterialAction,
+  savePlanningSettingsAction,
   saveRecipeAction,
   saveSampleSizeAction,
   startBatchAction,
@@ -40,23 +41,137 @@ function useAction() {
   return { result, pending, run }
 }
 
-export function StartBatchButton({ disabled, label }: { disabled: boolean; label: string }) {
+export interface ShelfSuggestion {
+  variantId: string
+  label: string
+  physical: number
+  free: number
+  target: number
+  suggest: number
+}
+
+export function StartBatchButton({
+  disabled,
+  label,
+  suggestions = [],
+}: {
+  disabled: boolean
+  label: string
+  /** Sizes below their target stock. Only passed while Stock tracking is on. */
+  suggestions?: ShelfSuggestion[]
+}) {
   const { result, pending, run } = useAction()
+  const [qty, setQty] = useState<Record<string, string>>({})
+  const extras = suggestions.map((s) => ({ variantId: s.variantId, qty: qty[s.variantId] ?? "" }))
+  const extraUnits = extras.reduce((a, e) => a + (Number(e.qty) || 0), 0)
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        className={primary}
-        disabled={disabled || pending}
-        onClick={() => {
-          if (confirm(`${label}? Everything listed above goes into the new batch.`)) run(() => startBatchAction())
-        }}
-      >
-        {pending ? "Starting…" : label}
-      </button>
-      <Said r={result} />
+    <div className="space-y-2">
+      {suggestions.length > 0 && (
+        <details className="rounded-lg border border-slate-200 px-3 py-2">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+            Also make for stock ({suggestions.length} size(s) below target)
+          </summary>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Optional. Leave blank to make only what orders and samples need. Free = on the shelf and not promised to a batched order.
+          </p>
+          <table className="mt-2 w-full text-xs">
+            <thead>
+              <tr className="text-[11px] text-slate-400">
+                <th className="py-1 text-left font-normal">Size</th>
+                <th className="py-1 text-right font-normal">On shelf</th>
+                <th className="py-1 text-right font-normal">Free</th>
+                <th className="py-1 text-right font-normal">Target</th>
+                <th className="py-1 text-right font-normal">Make</th>
+              </tr>
+            </thead>
+            <tbody>
+              {suggestions.map((s) => (
+                <tr key={s.variantId} className="border-t border-slate-100">
+                  <td className="py-1 pr-2 text-slate-800">{s.label}</td>
+                  <td className="py-1 text-right tabular-nums">{s.physical}</td>
+                  <td className="py-1 text-right tabular-nums">{s.free}</td>
+                  <td className="py-1 text-right tabular-nums">{s.target}</td>
+                  <td className="py-1 text-right">
+                    <input
+                      className={`${input} w-20 text-right tabular-nums`}
+                      inputMode="numeric"
+                      placeholder={String(s.suggest)}
+                      value={qty[s.variantId] ?? ""}
+                      onChange={(e) => setQty({ ...qty, [s.variantId]: e.target.value })}
+                      aria-label={`Make for stock: ${s.label}`}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button
+            type="button"
+            className="mt-1 text-[11px] text-slate-600 hover:underline"
+            onClick={() => setQty(Object.fromEntries(suggestions.map((s) => [s.variantId, String(s.suggest)])))}
+          >
+            Fill in the suggested amounts
+          </button>
+        </details>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={primary}
+          disabled={(disabled && extraUnits === 0) || pending}
+          onClick={() => {
+            const shelf = extraUnits ? ` Plus ${extraUnits} unit(s) for stock.` : ""
+            if (confirm(`${label}? Everything listed above goes into the new batch.${shelf}`)) run(() => startBatchAction(extras))
+          }}
+        >
+          {pending ? "Starting…" : label}
+        </button>
+        <Said r={result} />
+      </div>
     </div>
   )
+}
+
+export function PlanningSettingsForm({ capacity, targetDays }: { capacity: number | null; targetDays: number | null }) {
+  const [c, setC] = useState(capacity === null ? "" : String(capacity))
+  const [d, setD] = useState(targetDays === null ? "" : String(targetDays))
+  const { result, pending, run } = useAction()
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        run(() => savePlanningSettingsAction({ capacity: c, targetDays: d }))
+      }}
+    >
+      <label className="text-xs text-slate-700">
+        We can make{" "}
+        <input className={`${input} w-20 tabular-nums`} inputMode="numeric" value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. 40" />{" "}
+        units a day
+      </label>
+      <label className="text-xs text-slate-700">
+        · aim to dispatch within{" "}
+        <input className={`${input} w-14 tabular-nums`} inputMode="numeric" value={d} onChange={(e) => setD(e.target.value)} placeholder="e.g. 3" />{" "}
+        days
+      </label>
+      <button className={quiet} disabled={pending}>
+        Save
+      </button>
+      <Said r={result} />
+      <span className="w-full text-[11px] text-slate-400">Used only for warnings on the Stock page. Never limits orders.</span>
+    </form>
+  )
+}
+
+/** Paise per g/mL/piece → the ₹ per kg/L/piece the team buys in. */
+function costToRupees(paise: number | null, unit: string): string {
+  if (paise === null) return ""
+  const r = unit === "pcs" ? paise / 100 : paise / 10
+  return String(Math.round(r * 100) / 100)
+}
+
+function costUnit(unit: string): string {
+  return unit === "pcs" ? "₹ / piece" : unit === "mL" ? "₹ / litre" : "₹ / kg"
 }
 
 export function LineTick({ id, done, label }: { id: string; done: boolean; label: string }) {
@@ -157,14 +272,17 @@ export function MaterialRow({
   m,
   disabled,
 }: {
-  m: { id: string; name: string; unit: string; inStock: number }
+  m: { id: string; name: string; unit: string; inStock: number; unitCostPaise: number | null }
   disabled: boolean
 }) {
   const [name, setName] = useState(m.name)
   const [unit, setUnit] = useState(m.unit)
   const [stock, setStock] = useState(String(m.inStock))
+  const initialCost = costToRupees(m.unitCostPaise, m.unit)
+  const [cost, setCost] = useState(initialCost)
   const { result, pending, run } = useAction()
-  const changed = name !== m.name || unit !== m.unit || stock !== String(m.inStock)
+  const costChanged = cost !== initialCost || unit !== m.unit
+  const changed = name !== m.name || unit !== m.unit || stock !== String(m.inStock) || cost !== initialCost
   return (
     <tr className="border-t border-slate-100">
       <td className="py-1.5 pr-2">
@@ -174,6 +292,7 @@ export function MaterialRow({
         <select className={input} value={unit} onChange={(e) => setUnit(e.target.value)} disabled={disabled}>
           <option value="g">g</option>
           <option value="mL">mL</option>
+          <option value="pcs">pcs</option>
         </select>
       </td>
       <td className="py-1.5 pr-2">
@@ -185,12 +304,25 @@ export function MaterialRow({
           disabled={disabled}
         />
       </td>
+      <td className="py-1.5 pr-2">
+        <input
+          className={`${input} w-24 text-right tabular-nums ${cost === "" ? "border-amber-300" : ""}`}
+          inputMode="decimal"
+          value={cost}
+          placeholder="not known"
+          title={costUnit(unit)}
+          aria-label={`Cost of ${m.name}, ${costUnit(unit)}`}
+          onChange={(e) => setCost(e.target.value)}
+          disabled={disabled}
+        />
+        <span className="ml-1 text-[10px] text-slate-400">{costUnit(unit)}</span>
+      </td>
       <td className="whitespace-nowrap py-1.5">
         <button
           type="button"
           className={quiet}
           disabled={disabled || pending || !changed}
-          onClick={() => run(() => saveMaterialAction({ id: m.id, name, unit, inStock: stock }))}
+          onClick={() => run(() => saveMaterialAction({ id: m.id, name, unit, inStock: stock, ...(costChanged ? { cost } : {}) }))}
         >
           Save
         </button>{" "}
@@ -214,6 +346,7 @@ export function AddMaterialForm({ disabled }: { disabled: boolean }) {
   const [name, setName] = useState("")
   const [unit, setUnit] = useState("g")
   const [stock, setStock] = useState("")
+  const [cost, setCost] = useState("")
   const { result, pending, run } = useAction()
   return (
     <form
@@ -221,10 +354,11 @@ export function AddMaterialForm({ disabled }: { disabled: boolean }) {
       onSubmit={(e) => {
         e.preventDefault()
         run(async () => {
-          const r = await saveMaterialAction({ name, unit, inStock: stock })
+          const r = await saveMaterialAction({ name, unit, inStock: stock, cost })
           if (r.ok) {
             setName("")
             setStock("")
+            setCost("")
           }
           return r
         })
@@ -234,8 +368,10 @@ export function AddMaterialForm({ disabled }: { disabled: boolean }) {
       <select className={input} value={unit} onChange={(e) => setUnit(e.target.value)} disabled={disabled}>
         <option value="g">g</option>
         <option value="mL">mL</option>
+        <option value="pcs">pcs (packaging)</option>
       </select>
       <input className={`${input} w-28 tabular-nums`} placeholder="In stock" inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} disabled={disabled} />
+      <input className={`${input} w-32 tabular-nums`} placeholder={`Cost ${costUnit(unit)}`} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} disabled={disabled} />
       <button className={primary} disabled={disabled || pending}>
         Add raw material
       </button>

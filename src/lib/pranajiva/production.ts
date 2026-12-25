@@ -5,15 +5,26 @@
  * with an internal recipe become raw materials: amount of product × (1 + process loss %) × recipe %.
  * Stock is subtracted to give what to buy. 1 g and 1 mL are treated as the same amount, so a recipe
  * is "% of the product by weight (or volume, for oils)".
+ *
+ * Phase 1A (24 Dec 2026), only when Stock tracking is on:
+ *   - finished units already on the shelf and not promised to a batched order are used first, so a
+ *     pack is never made twice for the same demand ("from stock");
+ *   - packaging items (jars, labels, boxes — raw materials counted in pieces) are needed per unit
+ *     made, from the size's packaging list;
+ *   - extra units can be made for stock (replenishment, buffer, an upcoming campaign).
+ * With it off, the plan is exactly what it was.
  */
 
-export type Unit = "g" | "mL"
-export const UNITS: Unit[] = ["g", "mL"]
+export type Unit = "g" | "mL" | "pcs"
+/** Units a raw material can be counted in. Recipes use g / mL; packaging items use pieces. */
+export const UNITS: Unit[] = ["g", "mL", "pcs"]
 
 /** One thing to make: a product in a pack size, from an order, a hamper or a sample. */
 export interface DemandItem {
   source: "order" | "sample"
   sourceId: string
+  /** The catalogue size, for orders (paid lines, free gifts and hamper contents). Samples have none. */
+  variantId?: string | null
   productHandle: string | null
   productTitle: string
   /** Amount in one pack, in g or mL; null when the pack size could not be read. */
@@ -40,13 +51,38 @@ export interface Recipe {
 
 export interface ProductLine {
   key: string
+  variantId: string | null
   productHandle: string | null
   label: string
   unit: Unit | null
   amountEach: number | null
+  /** Units to make (demand less what comes from stock, plus any made for stock). */
   qty: number
   total: number
   hasRecipe: boolean
+  /** Units of the demand met from finished stock already on the shelf (Stock tracking on). */
+  fromStock: number
+  /** Units made for stock rather than for an order. */
+  forStock: number
+}
+
+/** Extra units to make for stock (Stock tracking on). */
+export interface StockExtra {
+  variantId: string
+  productHandle: string
+  productTitle: string
+  sizeLabel: string
+  amount: number | null
+  unit: Unit | null
+  qty: number
+}
+
+export interface PlanOptions {
+  /** Finished units on the shelf and free to use, per size. Absent = Stock tracking off. */
+  freeStock?: Map<string, number>
+  /** Packaging items per unit of a size. */
+  packaging?: Map<string, { rawMaterialId: string; qtyPerUnit: number }[]>
+  extras?: StockExtra[]
 }
 
 export interface MaterialLine {
@@ -162,7 +198,8 @@ export function parseSize(text: string | null | undefined): { amount: number; un
 }
 
 /** Rounds up to 1 decimal so a shopping list never comes out short. */
-export function roundUp(n: number): number {
+export function roundUp(n: number, unit?: Unit | null): number {
+  if (unit === "pcs") return Math.ceil(n - 1e-9) || 0
   const r = Math.ceil(n * 10 - 1e-9) / 10
   return r === 0 ? 0 : r // never "-0"
 }
@@ -170,6 +207,7 @@ export function roundUp(n: number): number {
 /** "2500 g" → "2.5 kg", "800 mL" → "800 mL". */
 export function formatAmount(n: number, unit: Unit | null): string {
   if (unit === null) return String(n)
+  if (unit === "pcs") return `${roundUp(n, "pcs").toLocaleString("en-IN")} pcs`
   const big = unit === "g" ? "kg" : "L"
   if (n >= 1000) return `${roundUp(n / 1000).toLocaleString("en-IN")} ${big}`
   return `${roundUp(n).toLocaleString("en-IN")} ${unit}`
@@ -178,13 +216,15 @@ export function formatAmount(n: number, unit: Unit | null): string {
 /**
  * Products, raw materials and the shopping list for a set of READY items (see splitBySetup).
  * `reserved` is what open batches still need of each material; it is taken out of stock first, so
- * two batches never count on the same stock.
+ * two batches never count on the same stock. With Stock tracking on (options.freeStock), a size's
+ * demand is met from free finished stock first and only the rest is made.
  */
 export function buildPlan(
   items: DemandItem[],
   recipes: Recipe[],
   materials: RawMaterial[],
-  reserved: Map<string, number> = new Map()
+  reserved: Map<string, number> = new Map(),
+  options: PlanOptions = {}
 ): Plan {
   const recipeOf = new Map(recipes.map((r) => [r.productHandle, r]))
   const materialOf = new Map(materials.map((m) => [m.id, m]))
@@ -195,6 +235,14 @@ export function buildPlan(
   const orders = new Set<string>()
   const samples = new Set<string>()
 
+  const lineFor = (key: string, init: () => ProductLine) => {
+    const line = products.get(key) ?? init()
+    products.set(key, line)
+    return line
+  }
+  const keyOf = (variantId: string | null | undefined, handle: string | null, title: string, amount: number | null, unit: Unit | null) =>
+    variantId ? `v:${variantId}` : `${handle ?? title}|${amount ?? "?"}|${unit ?? ""}`
+
   for (const it of items) {
     ;(it.source === "order" ? orders : samples).add(it.sourceId)
     if (it.other) {
@@ -203,35 +251,69 @@ export function buildPlan(
       others.set(it.productTitle, o)
       continue
     }
-    const key = `${it.productHandle ?? it.productTitle}|${it.amount ?? "?"}|${it.unit ?? ""}`
     const recipe = it.productHandle ? recipeOf.get(it.productHandle) : undefined
-    const line =
-      products.get(key) ??
-      ({
-        key,
-        productHandle: it.productHandle,
-        label: `${plainName(it.productTitle)} — ${it.sizeLabel}`,
-        unit: it.unit,
-        amountEach: it.amount,
-        qty: 0,
-        total: 0,
-        hasRecipe: Boolean(recipe && recipe.items.length),
-      } as ProductLine)
+    const line = lineFor(keyOf(it.variantId, it.productHandle, it.productTitle, it.amount, it.unit), () => ({
+      key: keyOf(it.variantId, it.productHandle, it.productTitle, it.amount, it.unit),
+      variantId: it.variantId ?? null,
+      productHandle: it.productHandle,
+      label: `${plainName(it.productTitle)} — ${it.sizeLabel}`,
+      unit: it.unit,
+      amountEach: it.amount,
+      qty: 0,
+      total: 0,
+      hasRecipe: Boolean(recipe && recipe.items.length),
+      fromStock: 0,
+      forStock: 0,
+    }))
     line.qty += it.qty
-    line.total += (it.amount ?? 0) * it.qty
-    products.set(key, line)
+    if (it.amount === null) warnings.add(`Pack size unknown for ${plainName(it.productTitle)} (${it.sizeLabel}). Not counted in raw materials.`)
+    else if (!recipe || !recipe.items.length) warnings.add(`No recipe yet for ${plainName(it.productTitle)}. Add one under Recipes to include its raw materials.`)
+  }
 
-    if (it.amount === null) {
-      warnings.add(`Pack size unknown for ${plainName(it.productTitle)} (${it.sizeLabel}). Not counted in raw materials.`)
-      continue
+  /* Free finished stock first (Stock tracking on). Shared across lines of the same size. */
+  if (options.freeStock) {
+    const free = new Map(options.freeStock)
+    for (const line of Array.from(products.values())) {
+      if (!line.variantId) continue
+      const use = Math.min(line.qty, Math.max(0, free.get(line.variantId) ?? 0))
+      line.fromStock = use
+      line.qty -= use
+      free.set(line.variantId, (free.get(line.variantId) ?? 0) - use)
     }
-    if (!recipe || !recipe.items.length) {
-      warnings.add(`No recipe yet for ${plainName(it.productTitle)}. Add one under Recipes to include its raw materials.`)
-      continue
+  }
+
+  for (const x of options.extras ?? []) {
+    if (!(x.qty > 0)) continue
+    const recipe = recipeOf.get(x.productHandle)
+    const line = lineFor(`v:${x.variantId}`, () => ({
+      key: `v:${x.variantId}`,
+      variantId: x.variantId,
+      productHandle: x.productHandle,
+      label: `${plainName(x.productTitle)} — ${x.sizeLabel}`,
+      unit: x.unit,
+      amountEach: x.amount,
+      qty: 0,
+      total: 0,
+      hasRecipe: Boolean(recipe && recipe.items.length),
+      fromStock: 0,
+      forStock: 0,
+    }))
+    line.qty += x.qty
+    line.forStock += x.qty
+  }
+
+  for (const line of Array.from(products.values())) {
+    line.total = (line.amountEach ?? 0) * line.qty
+    if (line.qty <= 0) continue
+    const recipe = line.productHandle ? recipeOf.get(line.productHandle) : undefined
+    if (line.amountEach !== null && recipe && recipe.items.length) {
+      const made = line.amountEach * line.qty * (1 + recipe.lossPercent / 100)
+      for (const ri of recipe.items) {
+        needed.set(ri.rawMaterialId, (needed.get(ri.rawMaterialId) ?? 0) + (made * ri.percent) / 100)
+      }
     }
-    const made = it.amount * it.qty * (1 + recipe.lossPercent / 100)
-    for (const ri of recipe.items) {
-      needed.set(ri.rawMaterialId, (needed.get(ri.rawMaterialId) ?? 0) + (made * ri.percent) / 100)
+    for (const p of (line.variantId && options.packaging?.get(line.variantId)) || []) {
+      needed.set(p.rawMaterialId, (needed.get(p.rawMaterialId) ?? 0) + p.qtyPerUnit * line.qty)
     }
   }
 
@@ -246,15 +328,15 @@ export function buildPlan(
   for (const [id, amount] of Array.from(needed.entries())) {
     const m = materialOf.get(id)
     if (!m) continue
-    const need = roundUp(amount)
+    const need = roundUp(amount, m.unit)
     const available = Math.max(0, m.inStock - (reserved.get(id) ?? 0))
     materialLines.push({
       rawMaterialId: id,
       label: m.name,
       unit: m.unit,
       needed: need,
-      inStock: roundUp(available),
-      toBuy: roundUp(Math.max(0, need - available)),
+      inStock: roundUp(available, m.unit),
+      toBuy: roundUp(Math.max(0, need - available), m.unit),
     })
   }
   materialLines.sort((a, b) => b.toBuy - a.toBuy || a.label.localeCompare(b.label))

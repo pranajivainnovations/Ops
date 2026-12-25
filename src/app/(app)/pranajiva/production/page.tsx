@@ -1,9 +1,26 @@
 import Link from "next/link"
 import { ist } from "@/lib/ist"
 import { formatAmount, type Unit } from "@/lib/pranajiva/production"
-import { listBatches, listMaterials, loadLivePlan, productionReady, type Batch } from "@/lib/pranajiva/production-data"
+import {
+  belowTarget,
+  getPlanningSettings,
+  listBatches,
+  listMaterials,
+  loadLivePlan,
+  productionReady,
+  type Batch,
+} from "@/lib/pranajiva/production-data"
 import { SectionHeader } from "../_components/section"
-import { AddMaterialForm, CancelBatchButton, LineTick, MaterialRow, ReceiveTick, SampleSizeForm, StartBatchButton } from "./forms"
+import {
+  AddMaterialForm,
+  CancelBatchButton,
+  LineTick,
+  MaterialRow,
+  PlanningSettingsForm,
+  ReceiveTick,
+  SampleSizeForm,
+  StartBatchButton,
+} from "./forms"
 
 export const dynamic = "force-dynamic"
 
@@ -25,8 +42,15 @@ export default async function ProductionPage() {
       </Shell>
     )
   }
-  const [plan, batches, materials] = await Promise.all([loadLivePlan(), listBatches(), listMaterials()])
+  const [plan, batches, materials, settings, suggestions] = await Promise.all([
+    loadLivePlan(),
+    listBatches(),
+    listMaterials(),
+    getPlanningSettings(),
+    belowTarget().catch(() => []),
+  ])
   const nothingReady = plan.orders + plan.samples === 0
+  const missingCosts = materials.filter((m) => m.unitCostPaise === null).length
   const nothingOpen = nothingReady && plan.waitingOrders + plan.waitingSamples === 0
 
   return (
@@ -34,6 +58,7 @@ export default async function ProductionPage() {
       <section className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SampleSizeForm initial={plan.sampleSize} disabled={false} />
+          {plan.stockOn && <PlanningSettingsForm capacity={settings.dailyCapacityUnits} targetDays={settings.fulfilmentTargetDays} />}
           <Link href="/pranajiva/production/recipes" className="text-xs font-semibold text-slate-700 hover:underline">
             Recipes and raw materials →
           </Link>
@@ -50,7 +75,7 @@ export default async function ProductionPage() {
                 : `Ready for a batch: ${plan.orders} order(s), ${plan.samples} sample(s). Waiting for setup: ${plan.waitingOrders} order(s), ${plan.waitingSamples} sample(s). Updated every time you open this page.`}
             </p>
           </div>
-          <StartBatchButton disabled={nothingReady} label="Start batch with the ready ones" />
+          <StartBatchButton disabled={nothingReady} label="Start batch with the ready ones" suggestions={plan.stockOn ? suggestions : []} />
         </div>
 
         {plan.waiting.length > 0 && (
@@ -96,7 +121,14 @@ export default async function ProductionPage() {
                 <tbody>
                   {plan.products.map((p) => (
                     <tr key={p.key} className="border-t border-slate-100">
-                      <td className="py-1.5 pr-2 text-slate-800">{p.label}</td>
+                      <td className="py-1.5 pr-2 text-slate-800">
+                        {p.label}
+                        {(p.fromStock > 0 || p.forStock > 0) && (
+                          <span className="block text-[11px] text-slate-500">
+                            {[p.fromStock > 0 ? `${p.fromStock} from the shelf` : "", p.forStock > 0 ? `${p.forStock} for stock` : ""].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-1.5 pr-2 text-right tabular-nums font-semibold">× {p.qty}</td>
                       <td className="py-1.5 text-right tabular-nums text-slate-500">
                         {p.amountEach !== null ? formatAmount(p.total, p.unit) : "—"}
@@ -170,14 +202,22 @@ export default async function ProductionPage() {
         <h2 className="text-sm font-semibold text-slate-900">Raw material stock</h2>
         <p className="text-[11px] text-slate-500">
           Received materials are added when you tick them in a batch; what a batch used is taken out once, when it completes.
-          Open batches reserve what they need. Correct a figure here after a physical count.
+          Open batches reserve what they need. Correct a figure here after a physical count. Packaging (jars, labels,
+          boxes) goes in as pieces. Cost is what you pay per kg, litre or piece; blank means not known — it is never
+          treated as free.
         </p>
+        {missingCosts > 0 && (
+          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+            {missingCosts} raw material(s) have no cost yet, so product costs and offer margins that use them show as unknown.
+          </p>
+        )}
         <table className="mt-3 w-full text-xs">
           <thead>
             <tr className="text-[11px] text-slate-400">
               <th className="py-1 text-left font-normal">Material</th>
               <th className="py-1 text-left font-normal">Unit</th>
               <th className="py-1 text-left font-normal">In stock</th>
+              <th className="py-1 text-left font-normal">Cost</th>
               <th />
             </tr>
           </thead>
@@ -227,7 +267,11 @@ function BatchCard({ batch }: { batch: Batch }) {
               {lines.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-center gap-3 py-1.5 text-xs">
                   {l.kind !== "material" && <LineTick id={l.id} done={false} label={l.label} />}
-                  <span className="flex-1 text-slate-800">{l.label}</span>
+                  <span className="flex-1 text-slate-800">
+                    {l.label}
+                    {l.forStock && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">for stock</span>}
+                    {l.fromStock > 0 && <span className="ml-2 text-[11px] text-slate-500">({l.fromStock} taken from the shelf)</span>}
+                  </span>
                   {l.kind === "material" ? (
                     <>
                       <span className="tabular-nums text-slate-600">

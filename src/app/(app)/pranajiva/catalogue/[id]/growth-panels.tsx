@@ -134,7 +134,9 @@ function StockForm({ productId, variant }: { productId: string; variant: Catalog
       </div>
       {(!tracked || qty <= 0) && (
         <p className="mt-1 text-[10px] text-amber-700">
-          {tracked ? "0 in stock: the website shows Out of Stock." : "No stock set yet: the website shows Out of Stock until a number is saved."}
+          {tracked
+            ? "0 in stock: the website shows Out of Stock (while Stock tracking is off)."
+            : "No stock set yet: the website shows Out of Stock until a number is saved (while Stock tracking is off)."}
         </p>
       )}
       <Result state={state} />
@@ -158,6 +160,13 @@ export function SizesPanel({ product }: { product: CatalogueProduct }) {
       <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
         Packed weight is the sealed parcel on the scale, not the net fill. The net fill goes in the
         size name, e.g. &ldquo;250 g Refill&rdquo;.
+      </p>
+      <p className="mt-1 text-[11px] leading-snug text-slate-500">
+        Counts, cost to make, packaging, target stock, pause and promotion-only are on the{" "}
+        <a href="/pranajiva/stock" className="font-semibold text-slate-700 underline">
+          Stock page
+        </a>
+        .
       </p>
 
       <div className="mt-3 space-y-3">

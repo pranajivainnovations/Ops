@@ -179,6 +179,12 @@ const BRANDS: Brand[] = [
           { href: "/pranajiva/sample-campaigns", label: "Sample campaigns", icon: "tag" },
           /* What to buy and make for open orders and samples, in batches you tick off. */
           { href: "/pranajiva/production", label: "Production", icon: "flask" },
+          /* Shelf stock, counts, returns and warnings (Phase 1A). Never limits what customers can order. */
+          { href: "/pranajiva/stock", label: "Stock", icon: "database" },
+          /* Promotions & offers: free gifts with a purchase. Drafts until someone with offers.publish publishes. */
+          { href: "/pranajiva/offers", label: "Offers", icon: "tag" },
+          /* Who may publish offers, adjust stock, override margins and switch features. Audited. */
+          { href: "/pranajiva/permissions", label: "Permissions", icon: "key" },
           /* Return address, UPI payee and inserts for the printed dispatch kit. */
           { href: "/pranajiva/print-kit", label: "Print kit", icon: "printer" },
           /* The footer sign-up box. Read-only: nothing here can send mail. */

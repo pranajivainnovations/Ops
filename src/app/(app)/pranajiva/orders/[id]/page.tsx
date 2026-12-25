@@ -132,7 +132,14 @@ export default async function PranajivaOrderPage({
               <tbody className="divide-y divide-slate-100">
                 {order.items.map((i) => (
                   <tr key={i.id}>
-                    <td className="py-2 pr-2 font-medium text-slate-800">{i.title}</td>
+                    <td className="py-2 pr-2 font-medium text-slate-800">
+                      {i.title}
+                      {i.free && (
+                        <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          FREE GIFT{i.listUnitPaise ? ` · worth ${rupees(i.listUnitPaise)}` : ""}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2 text-right tabular-nums text-slate-600">{i.qty}</td>
                     <td className="py-2 text-right tabular-nums text-slate-600">
                       {rupees(i.unitPricePaise)}

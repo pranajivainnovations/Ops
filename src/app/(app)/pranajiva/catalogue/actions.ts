@@ -56,9 +56,10 @@ async function productOfVariant(variantId: string): Promise<string> {
 }
 
 /** Nobody signed in, nothing happens. Every action starts here. */
-async function requireSession(): Promise<void> {
+async function requireSession() {
   const session = await getCurrentSession()
   if (!session) throw new Error("Your session has expired. Sign in again.")
+  return session
 }
 
 /* ── Create ─────────────────────────────────────────────────────────────────────────────────── */
@@ -391,7 +392,7 @@ export async function saveWeight(_prev: ActionResult, formData: FormData): Promi
 
 /** Stock of one size (14 Dec 2026). Setting a number also turns stock tracking on for that size. */
 export async function saveStock(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
-  await requireSession()
+  const session = await requireSession()
 
   const productId = String(formData.get("productId") ?? "")
   const variantId = String(formData.get("variantId") ?? "")
@@ -401,6 +402,8 @@ export async function saveStock(_prev: ActionResult, formData: FormData): Promis
     action: "setStock",
     variantId,
     stock: String(formData.get("stock") ?? "").replace(/[,\s]/g, ""),
+    /* Once Stock tracking is on, a change is a recorded adjustment and needs the stock permission. */
+    actorEmail: session.email,
   })
   if (error) return { error }
 

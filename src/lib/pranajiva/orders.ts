@@ -188,6 +188,9 @@ export interface OrderDetail extends OrderListRow {
     unitPricePaise: number
     linePaise: number
     kind: string
+    /** A free gift from an offer: a ₹0 line, with its shop price kept for reference. */
+    free?: boolean
+    listUnitPaise?: number | null
   }[]
   events: { status: string; at: string; actor: string; note: string | null }[]
   /** Every SMS this order has caused, successes and refusals alike. */
@@ -229,7 +232,10 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
                        'id', i.id, 'title', i.title, 'qty', i.qty,
                        'unitPricePaise', i.unit_price_paise,
                        'linePaise', i.qty * i.unit_price_paise,
-                       'kind', i.kind) ORDER BY i.title)
+                       'kind', i.kind,
+                       /* Offers & Stock migration columns; to_jsonb keeps this working before it. */
+                       'free', COALESCE((to_jsonb(i)->>'is_complimentary')::boolean, FALSE),
+                       'listUnitPaise', (to_jsonb(i)->>'list_unit_price_paise')::int) ORDER BY i.title)
                 FROM orders.order_items i WHERE i.order_id = o.id
             ), '[]'::json) AS items,
             COALESCE((

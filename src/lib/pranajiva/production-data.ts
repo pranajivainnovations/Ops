@@ -3,11 +3,14 @@ import { getDbPool } from "@/lib/db"
 import {
   buildPlan,
   parseSize,
+  plainName,
   splitBySetup,
   type DemandItem,
   type Plan,
+  type PlanOptions,
   type RawMaterial,
   type Recipe,
+  type StockExtra,
   type Unit,
   type WaitingLine,
 } from "./production"
@@ -47,11 +50,34 @@ export async function getSampleSize(db: Q = getDbPool()): Promise<number | null>
   return v === null || v === undefined ? null : Number(v)
 }
 
-export async function listMaterials(db: Q = getDbPool()): Promise<RawMaterial[]> {
+export type MaterialWithCost = RawMaterial & {
+  /** Paise per g, mL or piece; null = not entered (never taken as zero). */
+  unitCostPaise: number | null
+}
+
+export async function listMaterials(db: Q = getDbPool()): Promise<MaterialWithCost[]> {
+  /* unit_cost_paise arrives with the Offers & Stock migration; before it, every cost is unknown. */
   const { rows } = await db.query(
-    `SELECT id::text, name, unit, in_stock FROM pranajiva.raw_materials ORDER BY lower(name)`
+    `SELECT m.id::text, m.name, m.unit, m.in_stock, (to_jsonb(m)->>'unit_cost_paise')::numeric AS cost
+       FROM pranajiva.raw_materials m ORDER BY lower(m.name)`
   )
-  return rows.map((r) => ({ id: r.id, name: r.name, unit: r.unit as Unit, inStock: Number(r.in_stock) }))
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    unit: r.unit as Unit,
+    inStock: Number(r.in_stock),
+    unitCostPaise: r.cost === null || r.cost === undefined ? null : Number(r.cost),
+  }))
+}
+
+/** Whether Stock tracking is on (Phase 1A). Off before the migration, or on any read failure. */
+export async function stockTrackingOn(db: Q = getDbPool()): Promise<boolean> {
+  try {
+    const { rows } = await db.query(`SELECT enabled FROM pranajiva.feature_switches WHERE brand = 'pranajiva' AND key = 'stock'`)
+    return rows[0]?.enabled === true
+  } catch {
+    return false
+  }
 }
 
 export async function listRecipes(db: Q = getDbPool()): Promise<Recipe[]> {
@@ -74,13 +100,17 @@ export async function listRecipes(db: Q = getDbPool()): Promise<Recipe[]> {
   return Array.from(out.values())
 }
 
-/** Everything open that is not in a batch yet, as one line per product pack. */
-export async function loadOpenDemand(db: Q = getDbPool()): Promise<DemandItem[]> {
+/**
+ * Everything open that is not in a batch yet, as one line per product pack — free gifts included
+ * (they are ordinary order lines at ₹0). `batched: true` gives the opposite: open orders that ARE in a
+ * batch (used to work out which shelf stock is already promised). Samples only in the default mode.
+ */
+export async function loadOpenDemand(db: Q = getDbPool(), opts: { batched?: boolean } = {}): Promise<DemandItem[]> {
   const sampleSize = await getSampleSize(db)
   const items: DemandItem[] = []
 
   const { rows: lines } = await db.query(
-    `SELECT o.id::text AS order_id, oi.qty, oi.title AS line_title,
+    `SELECT o.id::text AS order_id, oi.qty, oi.title AS line_title, oi.ref_id AS variant_id,
             v.title AS variant_title, p.id AS product_id, p.handle, p.title AS product_title
        FROM orders.orders o
        JOIN orders.order_items oi ON oi.order_id = o.id
@@ -89,7 +119,7 @@ export async function loadOpenDemand(db: Q = getDbPool()): Promise<DemandItem[]>
       WHERE o.brand = 'pranajiva'
         AND o.status = ANY($1::text[])
         AND oi.kind = 'catalogue'
-        AND NOT EXISTS (SELECT 1 FROM pranajiva.production_batch_sources s
+        AND ${opts.batched ? "" : "NOT"} EXISTS (SELECT 1 FROM pranajiva.production_batch_sources s
                          WHERE s.kind = 'order' AND s.ref_id = o.id::text)`,
     [OPEN_ORDER_STATUSES]
   )
@@ -99,7 +129,7 @@ export async function loadOpenDemand(db: Q = getDbPool()): Promise<DemandItem[]>
   const contents = new Map<string, any[]>()
   if (productIds.length) {
     const { rows } = await db.query(
-      `SELECT h.hamper_product_id, h.kind, h.label, h.quantity,
+      `SELECT h.hamper_product_id, h.kind, h.label, h.quantity, h.variant_id,
               v.title AS variant_title, p.handle, p.title AS product_title
          FROM pranajiva.hamper_items h
          LEFT JOIN product_variant v ON v.id = h.variant_id
@@ -126,6 +156,7 @@ export async function loadOpenDemand(db: Q = getDbPool()): Promise<DemandItem[]>
           items.push({
             source: "order",
             sourceId: l.order_id,
+            variantId: h.variant_id ?? null,
             productHandle: h.handle,
             productTitle: h.product_title,
             amount: size?.amount ?? null,
@@ -153,6 +184,7 @@ export async function loadOpenDemand(db: Q = getDbPool()): Promise<DemandItem[]>
     items.push({
       source: "order",
       sourceId: l.order_id,
+      variantId: l.product_id ? l.variant_id : null,
       productHandle: l.handle ?? null,
       productTitle: l.product_title ?? l.line_title,
       amount: size?.amount ?? null,
@@ -161,6 +193,8 @@ export async function loadOpenDemand(db: Q = getDbPool()): Promise<DemandItem[]>
       qty,
     })
   }
+
+  if (opts.batched) return items
 
   const { rows: samples } = await db.query(
     `SELECT s.id::text AS id, s.product_handle, p.title,
@@ -205,13 +239,77 @@ export async function listReserved(db: Q = getDbPool()): Promise<Map<string, num
 }
 
 export type LivePlan = Plan & {
+  stockOn: boolean
   sampleSize: number | null
   waiting: WaitingLine[]
   waitingOrders: number
   waitingSamples: number
 }
 
-async function computeLivePlan(db: Q): Promise<LivePlan & { readyItems: DemandItem[] }> {
+/**
+ * Finished units on the shelf that no batched order is counting on, per size (Stock tracking on).
+ *
+ *   promised = units of open orders already in a batch − units still to be made for them
+ *   free     = physical − promised (never below zero)
+ *
+ * Units an open batch has yet to make are not on the shelf yet, so they are not subtracted twice.
+ */
+export async function freeFinishedStock(db: Q): Promise<Map<string, number>> {
+  const batched = await loadOpenDemand(db, { batched: true })
+  const promised = new Map<string, number>()
+  for (const it of batched) if (it.variantId && !it.other) promised.set(it.variantId, (promised.get(it.variantId) ?? 0) + it.qty)
+  const { rows: notMade } = await db.query(
+    `SELECT l.variant_id, SUM(l.needed)::numeric AS n
+       FROM pranajiva.production_batch_lines l JOIN pranajiva.production_batches b ON b.id = l.batch_id
+      WHERE b.status = 'open' AND l.line_kind = 'product' AND NOT l.done AND NOT l.for_stock AND l.variant_id IS NOT NULL
+      GROUP BY 1`
+  )
+  for (const r of notMade) promised.set(r.variant_id, (promised.get(r.variant_id) ?? 0) - Number(r.n))
+  const { rows } = await db.query(
+    `SELECT v.id, GREATEST(COALESCE(v.inventory_quantity, 0), 0) AS q
+       FROM product_variant v JOIN product p ON p.id = v.product_id
+       LEFT JOIN product_collection pc ON pc.id = p.collection_id
+      WHERE v.deleted_at IS NULL AND (p.metadata->>'brand' = 'pranajiva' OR pc.metadata->>'brand' = 'pranajiva')`
+  )
+  const free = new Map<string, number>()
+  for (const r of rows) free.set(r.id, Math.max(0, Number(r.q) - Math.max(0, promised.get(r.id) ?? 0)))
+  return free
+}
+
+/** Packaging items per unit, per size. Empty before the migration. */
+export async function listPackaging(db: Q): Promise<Map<string, { rawMaterialId: string; qtyPerUnit: number }[]>> {
+  const out = new Map<string, { rawMaterialId: string; qtyPerUnit: number }[]>()
+  const exists = await db.query(`SELECT to_regclass('pranajiva.variant_packaging')::text AS t`)
+  if (!exists.rows[0]?.t) return out
+  const { rows } = await db.query(`SELECT variant_id, raw_material_id::text AS mid, qty_per_unit FROM pranajiva.variant_packaging`)
+  for (const r of rows) {
+    const list = out.get(r.variant_id) ?? []
+    list.push({ rawMaterialId: r.mid, qtyPerUnit: Number(r.qty_per_unit) })
+    out.set(r.variant_id, list)
+  }
+  return out
+}
+
+/** Resolve make-for-stock requests into plan extras (title, size, pack amount). */
+export async function resolveExtras(db: Q, wanted: { variantId: string; qty: number }[]): Promise<StockExtra[]> {
+  const ok = wanted.filter((w) => w.variantId && Number.isInteger(w.qty) && w.qty > 0 && w.qty <= 10000)
+  if (!ok.length) return []
+  const { rows } = await db.query(
+    `SELECT v.id, v.title AS variant_title, p.handle, p.title AS product_title
+       FROM product_variant v JOIN product p ON p.id = v.product_id
+      WHERE v.id = ANY($1::text[]) AND v.deleted_at IS NULL`,
+    [ok.map((w) => w.variantId)]
+  )
+  const by = new Map(rows.map((r) => [r.id, r]))
+  return ok.flatMap((w) => {
+    const r = by.get(w.variantId)
+    if (!r) return []
+    const size = parseSize(r.variant_title)
+    return [{ variantId: w.variantId, productHandle: r.handle, productTitle: r.product_title, sizeLabel: r.variant_title, amount: size?.amount ?? null, unit: size?.unit ?? null, qty: w.qty }]
+  })
+}
+
+async function computeLivePlan(db: Q, extras: StockExtra[] = []): Promise<LivePlan & { readyItems: DemandItem[] }> {
   // One after another: inside startBatch these share a single transaction's connection.
   const items = await loadOpenDemand(db)
   const recipes = await listRecipes(db)
@@ -219,8 +317,15 @@ async function computeLivePlan(db: Q): Promise<LivePlan & { readyItems: DemandIt
   const sampleSize = await getSampleSize(db)
   const reserved = await listReserved(db)
   const split = splitBySetup(items, recipes)
+  const stockOn = await stockTrackingOn(db)
+  const options: PlanOptions = { packaging: await listPackaging(db) }
+  if (stockOn) {
+    options.freeStock = await freeFinishedStock(db)
+    options.extras = extras
+  }
   return {
-    ...buildPlan(split.ready, recipes, materials, reserved),
+    ...buildPlan(split.ready, recipes, materials, reserved, options),
+    stockOn,
     sampleSize,
     waiting: split.waiting,
     waitingOrders: split.waitingOrders,
@@ -236,6 +341,9 @@ export async function loadLivePlan(): Promise<LivePlan> {
 
 export interface BatchLine {
   id: string
+  variantId: string | null
+  forStock: boolean
+  fromStock: number
   kind: "material" | "product" | "other"
   label: string
   unit: string
@@ -279,16 +387,21 @@ export async function listBatches(): Promise<{ open: Batch[]; recent: Batch[] }>
   const linesBy = new Map<string, BatchLine[]>()
   if (ids.length) {
     const { rows } = await db.query(
-      `SELECT id::text, batch_id::text, line_kind, label, unit, needed, in_stock_then, to_buy, received, done, done_by, done_at
-         FROM pranajiva.production_batch_lines
-        WHERE batch_id = ANY($1::uuid[])
-        ORDER BY position, label`,
+      `SELECT l.id::text, l.batch_id::text, l.line_kind, l.label, l.unit, l.needed, l.in_stock_then, l.to_buy, l.received,
+              l.done, l.done_by, l.done_at, to_jsonb(l)->>'variant_id' AS variant_id,
+              COALESCE((to_jsonb(l)->>'for_stock')::boolean, false) AS for_stock, COALESCE((to_jsonb(l)->>'from_stock')::int, 0) AS from_stock
+         FROM pranajiva.production_batch_lines l
+        WHERE l.batch_id = ANY($1::uuid[])
+        ORDER BY l.position, l.label`,
       [ids]
     )
     for (const r of rows) {
       const list = linesBy.get(r.batch_id) ?? []
       list.push({
         id: r.id,
+        variantId: r.variant_id ?? null,
+        forStock: r.for_stock,
+        fromStock: Number(r.from_stock),
         kind: r.line_kind,
         label: r.label,
         unit: r.unit,
@@ -342,12 +455,16 @@ async function inTransaction<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
  * same orders: the second waits, then sees the first one's claims and takes only what is left. The
  * (kind, ref_id) primary key on production_batch_sources is the backstop.
  */
-export async function startBatch(by: string): Promise<{ number: number; orders: number; samples: number; waiting: number }> {
+export async function startBatch(
+  by: string,
+  forStock: { variantId: string; qty: number; reason: "replenish" | "buffer" | "campaign" }[] = []
+): Promise<{ number: number; orders: number; samples: number; waiting: number }> {
   return inTransaction(async (c) => {
     await c.query(`SELECT pg_advisory_xact_lock(hashtext('pranajiva-production-batch'))`)
-    const plan = await computeLivePlan(c)
+    const extras = await resolveExtras(c, forStock)
+    const plan = await computeLivePlan(c, extras)
     const waiting = plan.waitingOrders + plan.waitingSamples
-    if (!plan.readyItems.length) {
+    if (!plan.readyItems.length && !(plan.stockOn && extras.length)) {
       throw new Error(
         waiting
           ? `Nothing is ready for a batch: ${waiting} order(s)/sample(s) are waiting for setup (see the list).`
@@ -378,10 +495,39 @@ export async function startBatch(by: string): Promise<{ number: number; orders: 
       )
     }
     for (const p of plan.products) {
+      if (!plan.stockOn) {
+        await c.query(
+          `INSERT INTO pranajiva.production_batch_lines (batch_id, line_kind, label, unit, needed, position)
+           VALUES ($1, 'product', $2, 'pcs', $3, $4)`,
+          [batchId, p.label, p.qty, 1000 + pos++]
+        )
+        continue
+      }
+      /* Stock tracking on: orders' units and for-stock units are separate lines, so the shelf count
+         knows which made units are already promised. A line met wholly from stock is kept as a
+         record (ticked), so the batch says where those units came from. */
+      const forOrders = p.qty - p.forStock
+      if (forOrders > 0 || p.fromStock > 0) {
+        await c.query(
+          `INSERT INTO pranajiva.production_batch_lines
+             (batch_id, line_kind, label, unit, needed, position, variant_id, from_stock, done, done_by, done_at)
+           VALUES ($1, 'product', $2, 'pcs', $3, $4, $5, $6, $7, CASE WHEN $7 THEN $8 END, CASE WHEN $7 THEN NOW() END)`,
+          [batchId, p.fromStock && forOrders <= 0 ? `${p.label} (from stock)` : p.label, Math.max(0, forOrders), 1000 + pos++, p.variantId, p.fromStock, forOrders <= 0, by]
+        )
+      }
+      if (p.forStock > 0) {
+        await c.query(
+          `INSERT INTO pranajiva.production_batch_lines (batch_id, line_kind, label, unit, needed, position, variant_id, for_stock)
+           VALUES ($1, 'product', $2, 'pcs', $3, $4, $5, TRUE)`,
+          [batchId, `${p.label} — for stock`, p.forStock, 1000 + pos++, p.variantId]
+        )
+      }
+    }
+    for (const x of forStock) {
+      if (!extras.some((e) => e.variantId === x.variantId) || !plan.stockOn) continue
       await c.query(
-        `INSERT INTO pranajiva.production_batch_lines (batch_id, line_kind, label, unit, needed, position)
-         VALUES ($1, 'product', $2, 'pcs', $3, $4)`,
-        [batchId, p.label, p.qty, 1000 + pos++]
+        `INSERT INTO pranajiva.production_batch_extras (batch_id, variant_id, qty, reason, created_by) VALUES ($1, $2, $3, $4, $5)`,
+        [batchId, x.variantId, x.qty, x.reason, by]
       )
     }
     for (const o of plan.others) {
@@ -389,6 +535,17 @@ export async function startBatch(by: string): Promise<{ number: number; orders: 
         `INSERT INTO pranajiva.production_batch_lines (batch_id, line_kind, label, unit, needed, position)
          VALUES ($1, 'other', $2, 'pcs', $3, $4)`,
         [batchId, o.label, o.qty, 2000 + pos++]
+      )
+    }
+    /* Everything already met from stock and nothing to buy: the batch is complete as it starts. */
+    const { rows: open } = await c.query(
+      `SELECT count(*)::int AS n FROM pranajiva.production_batch_lines WHERE batch_id = $1 AND NOT done`,
+      [batchId]
+    )
+    if (open[0].n === 0) {
+      await c.query(
+        `UPDATE pranajiva.production_batches SET status = 'completed', completed_at = NOW(), completed_by = $2 WHERE id = $1`,
+        [batchId, by]
       )
     }
     return { number: rows[0].number, orders: plan.orders, samples: plan.samples, waiting }
@@ -426,12 +583,38 @@ export async function setLineDone(
     if (batch.status !== "open") throw new Error(`This batch is already ${batch.status}.`)
 
     const { rows: l } = await c.query(
-      `SELECT line_kind, raw_material_id::text AS mid, to_buy, received, done
-         FROM pranajiva.production_batch_lines WHERE id = $1::uuid FOR UPDATE`,
+      `SELECT l.line_kind, l.raw_material_id::text AS mid, l.to_buy, l.received, l.done, l.needed,
+              to_jsonb(l)->>'variant_id' AS variant_id
+         FROM pranajiva.production_batch_lines l WHERE l.id = $1::uuid FOR UPDATE`,
       [lineId]
     )
     const line = l[0]
     if (line.done === done) return { completed: null, changed: false }
+
+    /* Made and packed (Stock tracking on): the units join physical stock now, once per tick. An
+       untick takes them back out, unless they have already left (dispatched) — then it is refused. */
+    if (line.line_kind === "product" && line.variant_id && Number(line.needed) > 0 && (await stockTrackingOn(c))) {
+      const { rows: seq } = await c.query(
+        `SELECT count(*)::int AS n FROM pranajiva.stock_movements WHERE source_kind = 'batch_line' AND source_id = $1`,
+        [lineId]
+      )
+      try {
+        await c.query(`SAVEPOINT made`)
+        await c.query(`SELECT pranajiva.stock_move($1, $2, 'production', 'batch_line', $3, $4, $5, $6)`, [
+          line.variant_id,
+          done ? Number(line.needed) : -Number(line.needed),
+          lineId,
+          `production:${lineId}:${seq[0].n}`,
+          done ? `Batch ${batch.number}: made` : `Batch ${batch.number}: tick undone`,
+          by,
+        ])
+        await c.query(`RELEASE SAVEPOINT made`)
+      } catch (e: any) {
+        await c.query(`ROLLBACK TO SAVEPOINT made`)
+        if (e?.code === "23514") throw new Error("Those units have already left stock (dispatched), so the tick cannot be undone. Correct stock on the Stock page instead.")
+        throw e
+      }
+    }
 
     let qty = 0
     if (line.line_kind === "material" && line.mid) {
@@ -509,23 +692,83 @@ export async function saveSampleSize(size: number | null, by: string): Promise<v
   )
 }
 
+/**
+ * `unitCostPaise` is per g, mL or piece (the screen takes ₹ per kg, L or piece and converts).
+ * undefined leaves the cost as it is; null clears it to "not known".
+ */
 export async function saveMaterial(
-  input: { id?: string; name: string; unit: Unit; inStock: number },
+  input: { id?: string; name: string; unit: Unit; inStock: number; unitCostPaise?: number | null },
   by: string
 ): Promise<void> {
   const db = getDbPool()
-  if (input.id) {
+  let id = input.id
+  if (id) {
     await db.query(
       `UPDATE pranajiva.raw_materials SET name = $2, unit = $3, in_stock = $4, updated_by = $5, updated_at = NOW()
         WHERE id = $1::uuid`,
-      [input.id, input.name, input.unit, input.inStock, by]
+      [id, input.name, input.unit, input.inStock, by]
     )
   } else {
-    await db.query(
-      `INSERT INTO pranajiva.raw_materials (name, unit, in_stock, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)`,
+    const { rows } = await db.query(
+      `INSERT INTO pranajiva.raw_materials (name, unit, in_stock, created_by, updated_by) VALUES ($1, $2, $3, $4, $4) RETURNING id::text`,
       [input.name, input.unit, input.inStock, by]
     )
+    id = rows[0].id
   }
+  if (input.unitCostPaise !== undefined) {
+    await db.query(
+      `UPDATE pranajiva.raw_materials SET unit_cost_paise = $2, cost_updated_by = $3, cost_updated_at = NOW() WHERE id = $1::uuid`,
+      [id, input.unitCostPaise, by]
+    )
+  }
+}
+
+export interface PlanningSettings {
+  dailyCapacityUnits: number | null
+  fulfilmentTargetDays: number | null
+}
+
+export async function getPlanningSettings(db: Q = getDbPool()): Promise<PlanningSettings> {
+  try {
+    const { rows } = await db.query(
+      `SELECT daily_capacity_units, fulfilment_target_days FROM pranajiva.production_settings WHERE brand = 'pranajiva'`
+    )
+    return {
+      dailyCapacityUnits: rows[0]?.daily_capacity_units ?? null,
+      fulfilmentTargetDays: rows[0]?.fulfilment_target_days ?? null,
+    }
+  } catch {
+    return { dailyCapacityUnits: null, fulfilmentTargetDays: null }
+  }
+}
+
+export async function savePlanningSettings(input: PlanningSettings, by: string): Promise<void> {
+  await getDbPool().query(
+    `INSERT INTO pranajiva.production_settings (brand, daily_capacity_units, fulfilment_target_days, updated_by, updated_at)
+     VALUES ('pranajiva', $1, $2, $3, NOW())
+     ON CONFLICT (brand) DO UPDATE SET daily_capacity_units = EXCLUDED.daily_capacity_units,
+       fulfilment_target_days = EXCLUDED.fulfilment_target_days, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
+    [input.dailyCapacityUnits, input.fulfilmentTargetDays, by]
+  )
+}
+
+/** Sizes below their target stock (Stock tracking on), as suggestions for making for stock. */
+export async function belowTarget(db: Q = getDbPool()): Promise<{ variantId: string; label: string; physical: number; free: number; target: number; suggest: number }[]> {
+  if (!(await stockTrackingOn(db))) return []
+  const free = await freeFinishedStock(db)
+  const { rows } = await db.query(
+    `SELECT vc.variant_id, vc.target_stock, v.title AS variant_title, p.title AS product_title,
+            GREATEST(COALESCE(v.inventory_quantity, 0), 0) AS physical
+       FROM pranajiva.variant_controls vc JOIN product_variant v ON v.id = vc.variant_id JOIN product p ON p.id = v.product_id
+      WHERE vc.target_stock IS NOT NULL AND vc.target_stock > 0 AND v.deleted_at IS NULL`
+  )
+  return rows
+    .map((r) => {
+      const f = free.get(r.variant_id) ?? 0
+      return { variantId: r.variant_id, label: `${plainName(r.product_title)} — ${r.variant_title}`, physical: Number(r.physical), free: f, target: Number(r.target_stock), suggest: Math.max(0, Number(r.target_stock) - f) }
+    })
+    .filter((r) => r.suggest > 0)
+    .sort((a, b) => a.label.localeCompare(b.label))
 }
 
 export async function deleteMaterial(id: string): Promise<void> {
