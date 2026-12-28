@@ -1,9 +1,10 @@
 import Link from "next/link"
 import { ist } from "@/lib/ist"
-import { listCampaigns, offersReady, shownStatus } from "@/lib/pranajiva/offers-data"
-import { getSwitches } from "@/lib/pranajiva/stock-data"
+import { highDiscountWarnBps, listCampaigns, offersReady, shownStatus } from "@/lib/pranajiva/offers-data"
+import { getSwitches, myPermissions } from "@/lib/pranajiva/stock-data"
+import { getCurrentSession } from "@/lib/auth"
 import { SectionHeader } from "../_components/section"
-import { CreateCampaign } from "./create"
+import { CreateCampaign, WarningLevel } from "./create"
 
 export const dynamic = "force-dynamic"
 
@@ -16,7 +17,7 @@ const TONE: Record<string, string> = {
   ended: "bg-slate-100 text-slate-500",
 }
 
-/** Promotions & Offers: free gifts with a purchase. Drafts are safe; only publishing makes one live. */
+/** Promotions & Offers: gifts, money off, set prices, bundles, free delivery and tiers. Drafts are safe; only publishing makes one live. */
 export default async function OffersPage() {
   if (!(await offersReady())) {
     return (
@@ -27,7 +28,8 @@ export default async function OffersPage() {
       </Shell>
     )
   }
-  const [campaigns, switches] = await Promise.all([listCampaigns(), getSwitches()])
+  const session = await getCurrentSession()
+  const [campaigns, switches, warnBps, perms] = await Promise.all([listCampaigns(), getSwitches(), highDiscountWarnBps(), myPermissions(session?.email ?? "")])
   const hasUbtan = campaigns.some((c) => c.ref === "ubtan-free-refill")
 
   return (
@@ -86,6 +88,9 @@ export default async function OffersPage() {
           </table>
         )}
       </section>
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <WarningLevel percent={warnBps / 100} canEdit={perms.has("offers.publish")} />
+      </section>
     </Shell>
   )
 }
@@ -95,7 +100,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <SectionHeader
         title="Offers"
-        description="Free gifts with a purchase, applied automatically. Build and test as a draft; publishing needs permission."
+        description="Free gifts, money off, set prices, bundles, free delivery and tiers — applied automatically. Build and test as a draft; publishing needs permission."
       />
       <div className="space-y-4 px-6 py-4">{children}</div>
     </div>

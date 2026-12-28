@@ -146,6 +146,9 @@ export default async function PranajivaOrderPage({
                     </td>
                     <td className="py-2 text-right tabular-nums font-semibold text-slate-900">
                       {rupees(i.linePaise)}
+                      {(i.discountPaise ?? 0) > 0 && (
+                        <span className="block text-[11px] font-normal text-emerald-700">− {rupees(i.discountPaise!)} offer</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -154,7 +157,11 @@ export default async function PranajivaOrderPage({
 
             <dl className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs">
               <Money label="Subtotal" value={order.subtotalPaise} />
+              {order.discountPaise > 0 && <Money label="Offer discount" value={-order.discountPaise} />}
               {order.deliveryPaise > 0 && <Money label="Delivery" value={order.deliveryPaise} />}
+              {order.deliveryWaivedPaise > 0 && (
+                <p className="text-[11px] text-emerald-700">Delivery {rupees(order.deliveryWaivedPaise)} waived by an offer</p>
+              )}
               {order.creditAppliedPaise > 0 && (
                 <Money label="Wallet credit" value={-order.creditAppliedPaise} />
               )}

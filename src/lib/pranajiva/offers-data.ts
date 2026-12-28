@@ -33,6 +33,8 @@ export interface CampaignRow {
   showLanding: boolean
   utmCampaign: string | null
   estShippingPaise: number | null
+  discountBudgetPaise: number | null
+  seoIndexable: boolean
   draftRules: unknown
   liveRules: unknown
   liveVersion: number | null
@@ -81,6 +83,8 @@ function toRow(r: any): CampaignRow {
     showLanding: r.show_landing,
     utmCampaign: r.utm_campaign,
     estShippingPaise: r.est_shipping_paise,
+    discountBudgetPaise: r.discount_budget_paise === null || r.discount_budget_paise === undefined ? null : Number(r.discount_budget_paise),
+    seoIndexable: r.seo_indexable === true,
     draftRules: r.draft_rules,
     liveRules: r.live_rules ?? null,
     liveVersion: r.live_version === null || r.live_version === undefined ? null : Number(r.live_version),
@@ -89,6 +93,17 @@ function toRow(r: any): CampaignRow {
     createdBy: r.created_by,
     updatedBy: r.updated_by,
     updatedAt: iso(r.updated_at)!,
+  }
+}
+
+/** The high-discount warning level (basis points), 30% until changed. Internal: OPS only. */
+export async function highDiscountWarnBps(): Promise<number> {
+  try {
+    const { rows } = await getDbPool().query(`SELECT high_discount_warn_bps FROM offers.settings WHERE brand = 'pranajiva'`)
+    const n = Number(rows[0]?.high_discount_warn_bps)
+    return Number.isInteger(n) && n > 0 ? n : 3000
+  } catch {
+    return 3000
   }
 }
 

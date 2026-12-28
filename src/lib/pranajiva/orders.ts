@@ -178,6 +178,9 @@ function toListRow(r: Record<string, any>): OrderListRow {
 export interface OrderDetail extends OrderListRow {
   subtotalPaise: number
   deliveryPaise: number
+  /** Offer money off, and delivery an offer waived (both 0 on orders without offers). */
+  discountPaise: number
+  deliveryWaivedPaise: number
   razorpayOrderId: string | null
   razorpayPaymentId: string | null
   address: Record<string, string>
@@ -191,6 +194,9 @@ export interface OrderDetail extends OrderListRow {
     /** A free gift from an offer: a ₹0 line, with its shop price kept for reference. */
     free?: boolean
     listUnitPaise?: number | null
+    /** Offer discount on this line, and its share of the wallet credit. */
+    discountPaise?: number
+    creditPaise?: number
   }[]
   events: { status: string; at: string; actor: string; note: string | null }[]
   /** Every SMS this order has caused, successes and refusals alike. */
@@ -235,7 +241,9 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
                        'kind', i.kind,
                        /* Offers & Stock migration columns; to_jsonb keeps this working before it. */
                        'free', COALESCE((to_jsonb(i)->>'is_complimentary')::boolean, FALSE),
-                       'listUnitPaise', (to_jsonb(i)->>'list_unit_price_paise')::int) ORDER BY i.title)
+                       'listUnitPaise', (to_jsonb(i)->>'list_unit_price_paise')::int,
+                       'discountPaise', COALESCE((to_jsonb(i)->>'discount_paise')::int, 0),
+                       'creditPaise', COALESCE((to_jsonb(i)->>'credit_paise')::int, 0)) ORDER BY i.title)
                 FROM orders.order_items i WHERE i.order_id = o.id
             ), '[]'::json) AS items,
             COALESCE((
@@ -266,6 +274,8 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
     ...toListRow(r),
     subtotalPaise: r.subtotal_paise,
     deliveryPaise: r.delivery_paise,
+    discountPaise: Number(r.discount_paise ?? 0),
+    deliveryWaivedPaise: Number(r.delivery_waived_paise ?? 0),
     razorpayOrderId: r.razorpay_order_id ?? null,
     razorpayPaymentId: r.razorpay_payment_id ?? null,
     address: (r.address ?? {}) as Record<string, string>,

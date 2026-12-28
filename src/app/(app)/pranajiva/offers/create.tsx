@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-import { createCampaignAction, createUbtanDraftAction } from "./actions"
+import { createCampaignAction, createUbtanDraftAction, saveOfferSettingsAction } from "./actions"
 
 const input =
   "rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
@@ -68,6 +68,45 @@ export function CreateCampaign({ showTemplate }: { showTemplate: boolean }) {
         </div>
       )}
       {error && <p className="text-[11px] text-rose-700">{error}</p>}
+    </div>
+  )
+}
+
+/** The high-discount warning level. A warning in OPS and a confirmation at publish — never seen by customers. */
+export function WarningLevel({ percent, canEdit }: { percent: number; canEdit: boolean }) {
+  const [v, setV] = useState(String(percent))
+  const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null)
+  const [pending, start] = useTransition()
+  const router = useRouter()
+  return (
+    <div className="text-xs text-slate-700">
+      <h2 className="text-sm font-semibold text-slate-900">High-discount warning</h2>
+      <p className="mt-1 text-[11px] text-slate-500">
+        A campaign that takes this share or more off its cheapest qualifying purchase is flagged in its margin check, and publishing asks for
+        a confirmation. It never stops a checkout. A known loss still needs the margin-override permission and a reason.
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <input className={`${input} w-16 tabular-nums`} value={v} onChange={(e) => setV(e.target.value)} disabled={!canEdit} />
+        <span>%</span>
+        <button
+          type="button"
+          className={quiet}
+          disabled={!canEdit || pending}
+          onClick={() =>
+            start(async () => {
+              const n = Number(v)
+              if (!Number.isFinite(n) || n < 1 || n > 100) return setMsg({ error: "Enter a whole percentage from 1 to 100." })
+              const r = await saveOfferSettingsAction(Math.round(n))
+              setMsg(r)
+              if (r.ok) router.refresh()
+            })
+          }
+        >
+          Save
+        </button>
+        {!canEdit && <span className="text-[11px] text-slate-400">Needs “Publish offers”.</span>}
+        {msg && <span className={`text-[11px] ${msg.error ? "text-rose-700" : "text-emerald-700"}`}>{msg.error ?? msg.ok}</span>}
+      </div>
     </div>
   )
 }

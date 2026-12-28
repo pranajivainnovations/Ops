@@ -9,6 +9,7 @@ import { ubtanTemplate } from "@/lib/pranajiva/offers-data"
  * Offer writes and checks, all through the backend (permissions, validation, audit). Creating and
  * editing drafts needs only an OPS account; publishing, pausing, resuming and ending need
  * offers.publish; publishing past a negative margin also needs offers.margin_override and a reason.
+ * A discount at or above the high-discount warning level is confirmed by the publisher (no permission).
  */
 
 interface Result<T = unknown> {
@@ -51,6 +52,10 @@ export interface SettingsInput {
   showLanding: boolean
   utmCampaign: string | null
   estShippingPaise: number | null
+  /** Most money the campaign may take off across all orders; null = no budget. */
+  discountBudgetPaise: number | null
+  /** Whether its public page may be indexed. Off for short, private or targeted offers. */
+  seoIndexable: boolean
 }
 
 export async function createCampaignAction(ref: string, name: string): Promise<Result<{ id: string }>> {
@@ -100,6 +105,10 @@ export interface MarginResult {
   margin: {
     marginPaise: number | null
     revenuePaise: number | null
+    discountPaise: number
+    discountBps: number | null
+    highDiscount: boolean
+    highDiscountWarnBps: number
     productCostPaise: number | null
     giftCostPaise: number | null
     giftListPaise: number
@@ -117,13 +126,14 @@ export async function simulateAction(
   id: string,
   items: { variantId: string; qty: number }[],
   signedIn: boolean,
-  paymentMethod: "cod" | "razorpay" | null
+  paymentMethod: "cod" | "razorpay" | null,
+  deliveryPaise: number | null = null
 ): Promise<Result<any>> {
-  return call("simulate", { id, items, signedIn, paymentMethod })
+  return call("simulate", { id, items, signedIn, paymentMethod, deliveryPaise })
 }
 
-export async function publishAction(id: string, overrideNote: string): Promise<Result<{ version: number }>> {
-  const r = await call<{ version: number }>("publish", { id, overrideNote: overrideNote.trim() || null })
+export async function publishAction(id: string, overrideNote: string, acknowledgeHighDiscount = false): Promise<Result<{ version: number }>> {
+  const r = await call<{ version: number }>("publish", { id, overrideNote: overrideNote.trim() || null, acknowledgeHighDiscount })
   if (r.error) return r
   refresh(id)
   return { ok: `Published as version ${r.data?.version}.`, data: r.data }
@@ -138,4 +148,16 @@ export async function statusAction(id: string, to: "pause" | "resume" | "end"): 
 
 export async function reportAction(id: string): Promise<Result<Record<string, unknown>>> {
   return call<Record<string, unknown>>("report", { id })
+}
+
+export async function offerSettingsAction(): Promise<Result<{ highDiscountWarnBps: number }>> {
+  return call<{ highDiscountWarnBps: number }>("settings", {})
+}
+
+/** The high-discount warning level, in whole percent. Needs "Publish offers". */
+export async function saveOfferSettingsAction(warnPercent: number): Promise<Result<{ highDiscountWarnBps: number }>> {
+  const r = await call<{ highDiscountWarnBps: number }>("save_settings", { highDiscountWarnBps: Math.round(warnPercent * 100) })
+  if (r.error) return r
+  refresh()
+  return { ok: `Saved. Discounts of ${warnPercent}% or more are flagged.`, data: r.data }
 }

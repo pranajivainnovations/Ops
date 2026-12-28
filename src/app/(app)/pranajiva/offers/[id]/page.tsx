@@ -68,6 +68,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               showLanding: c.showLanding,
               utmCampaign: c.utmCampaign,
               estShippingPaise: c.estShippingPaise,
+              discountBudgetPaise: c.discountBudgetPaise,
+              seoIndexable: c.seoIndexable,
             },
           }}
           pickers={pickers}
