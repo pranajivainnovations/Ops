@@ -72,7 +72,7 @@ export function StartBatchButton({
             Also make for stock ({suggestions.length} size(s) below target)
           </summary>
           <p className="mt-1 text-[11px] text-slate-500">
-            Optional. Leave blank to make only what orders and samples need. Free = on the shelf and not promised to a batched order.
+            Optional. Leave blank to make only what orders and samples need. Free = counted (verified) stock on the shelf, not promised to a batched order.
           </p>
           <table className="mt-2 w-full text-xs">
             <thead>

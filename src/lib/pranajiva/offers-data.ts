@@ -175,26 +175,27 @@ export function shareLink(c: { ref: string; utmCampaign: string | null }): strin
 }
 
 /**
- * The first campaign the owner approved (24 Dec 2026) as a starting point: buy Herbal Body Ubtan
- * 100 g, get the 250 g refill free, once per order, not combinable. Finds the sizes by name; anything
- * it cannot find is left for the person to pick. Only creates a DRAFT, and only when someone clicks.
+ * The first campaign the owner approved (24 Dec 2026): buy Herbal Body Ubtan 100 g Jar, get the 250 g
+ * Refill free, once per order, not combinable. Sizes are fixed by variant id, never matched by name
+ * (name matching once caught Palash Body Ubtan too). Only creates a DRAFT, and only when someone clicks.
  */
+export const UBTAN_OFFER_VARIANTS = {
+  buy: ["variant_01M41YFCQNH74DBGS1WVAM22WM"], // PranaJiva Herbal Body Ubtan — 100 g Jar
+  gift: "variant_01M41YFCVR2TDBRJZGKH1V96Q3", // PranaJiva Herbal Body Ubtan — 250 g Refill
+}
+
 export async function ubtanTemplate(): Promise<{ buy: string[]; gift: string | null; notes: string[] }> {
+  const wanted = [...UBTAN_OFFER_VARIANTS.buy, UBTAN_OFFER_VARIANTS.gift]
   const { rows } = await getDbPool().query(
-    `SELECT v.id, v.title AS size, p.title AS product
-       FROM product_variant v JOIN product p ON p.id = v.product_id
-      WHERE v.deleted_at IS NULL AND p.deleted_at IS NULL AND (p.title ILIKE '%ubtan%' OR p.handle ILIKE '%ubtan%')`
+    `SELECT v.id FROM product_variant v JOIN product p ON p.id = v.product_id
+      WHERE v.id = ANY($1::text[]) AND v.deleted_at IS NULL AND p.deleted_at IS NULL`,
+    [wanted]
   )
-  const is = (s: string, n: string) => new RegExp(`(^|\\D)${n}\\s*(g|gm|grams?)\\b`, "i").test(s)
-  /* The approved offer is on the Herbal BODY Ubtan; a face ubtan, if there is one, is not part of it. */
-  const body = rows.filter((r) => /body/i.test(r.product ?? ""))
-  if (body.length) rows.splice(0, rows.length, ...body)
-  const buy = rows.filter((r) => is(r.size ?? "", "100") && !/refill/i.test(`${r.product} ${r.size}`)).map((r) => r.id)
-  const refill =
-    rows.find((r) => is(`${r.size ?? ""} ${r.product}`, "250") && /refill/i.test(`${r.product} ${r.size}`)) ??
-    rows.find((r) => is(r.size ?? "", "250"))
+  const live = new Set(rows.map((r) => r.id as string))
+  const buy = UBTAN_OFFER_VARIANTS.buy.filter((id) => live.has(id))
+  const gift = live.has(UBTAN_OFFER_VARIANTS.gift) ? UBTAN_OFFER_VARIANTS.gift : null
   const notes: string[] = []
-  if (!buy.length) notes.push("Could not find the Ubtan 100 g size — pick it under “Buys a product”.")
-  if (!refill) notes.push("Could not find the 250 g refill — pick it under “Free items”.")
-  return { buy, gift: refill?.id ?? null, notes }
+  if (!buy.length) notes.push("The Herbal Body Ubtan 100 g Jar no longer exists — pick the size under “Buys a product”.")
+  if (!gift) notes.push("The Herbal Body Ubtan 250 g Refill no longer exists — pick it under “Free items”.")
+  return { buy, gift, notes }
 }

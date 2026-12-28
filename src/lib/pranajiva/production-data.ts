@@ -250,7 +250,7 @@ export type LivePlan = Plan & {
  * Finished units on the shelf that no batched order is counting on, per size (Stock tracking on).
  *
  *   promised = units of open orders already in a batch − units still to be made for them
- *   free     = physical − promised (never below zero)
+ *   free     = physical − promised (never below zero), counted (verified) sizes only
  *
  * Units an open batch has yet to make are not on the shelf yet, so they are not subtracted twice.
  */
@@ -265,10 +265,13 @@ export async function freeFinishedStock(db: Q): Promise<Map<string, number>> {
       GROUP BY 1`
   )
   for (const r of notMade) promised.set(r.variant_id, (promised.get(r.variant_id) ?? 0) - Number(r.n))
+  /* Only counted (verified) sizes: an unverified opening figure may not be on the shelf, and using it
+     would hide real manufacturing and buying needs. Unverified sizes count as 0 here until counted. */
   const { rows } = await db.query(
-    `SELECT v.id, GREATEST(COALESCE(v.inventory_quantity, 0), 0) AS q
+    `SELECT v.id, CASE WHEN vc.stock_verified THEN GREATEST(COALESCE(v.inventory_quantity, 0), 0) ELSE 0 END AS q
        FROM product_variant v JOIN product p ON p.id = v.product_id
        LEFT JOIN product_collection pc ON pc.id = p.collection_id
+       LEFT JOIN pranajiva.variant_controls vc ON vc.variant_id = v.id
       WHERE v.deleted_at IS NULL AND (p.metadata->>'brand' = 'pranajiva' OR pc.metadata->>'brand' = 'pranajiva')`
   )
   const free = new Map<string, number>()

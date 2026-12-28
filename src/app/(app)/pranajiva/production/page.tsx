@@ -73,6 +73,7 @@ export default async function ProductionPage() {
               {nothingOpen
                 ? "Nothing waiting. New orders and sample requests appear here as they come in."
                 : `Ready for a batch: ${plan.orders} order(s), ${plan.samples} sample(s). Waiting for setup: ${plan.waitingOrders} order(s), ${plan.waitingSamples} sample(s). Updated every time you open this page.`}
+              {plan.stockOn && " Shelf stock is used only for sizes that have been counted on the Stock page."}
             </p>
           </div>
           <StartBatchButton disabled={nothingReady} label="Start batch with the ready ones" suggestions={plan.stockOn ? suggestions : []} />
