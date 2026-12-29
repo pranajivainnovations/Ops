@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 
 import { EmptyRow } from "../../../_components/section"
 import { loadCampaign, loadCampaignLog, loadMedia } from "@/lib/pranajiva/instagram"
+import { offersForInstagram } from "@/lib/pranajiva/offers-data"
 
 import { gate } from "../../_gate"
 import { STEP_LABEL, when } from "../../_format"
@@ -16,7 +17,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   const g = await gate()
   if ("screen" in g) return g.screen
   const { id } = await params
-  const [c, media, log] = await Promise.all([loadCampaign(g.account.id, id), loadMedia(g.account.id), loadCampaignLog(id)])
+  const [c, media, log, offers] = await Promise.all([loadCampaign(g.account.id, id), loadMedia(g.account.id), loadCampaignLog(id), offersForInstagram()])
   if (!c) notFound()
 
   const { stats, updatedAt, ...draft } = c
@@ -34,7 +35,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
         </h2>
         <CampaignControls id={c.id} name={c.name} status={c.status} />
       </div>
-      <CampaignForm key={updatedAt} accountId={g.account.id} initial={draft} media={media} />
+      <CampaignForm key={updatedAt} accountId={g.account.id} initial={draft} media={media} offers={offers} />
 
       {!c.triggers.some((t) => t.kind === "any_comment") && (
         <CatchUp

@@ -68,7 +68,10 @@ export default async function OffersPage() {
                       <Link href={`/pranajiva/offers/${c.id}`} className="font-semibold text-slate-900 hover:underline">
                         {c.name}
                       </Link>
-                      <span className="block text-[11px] text-slate-400">/offers/{c.ref}</span>
+                      <span className="block text-[11px] text-slate-400">
+                        {c.access === "code" ? "code or link only" : `/offers/${c.ref}`}
+                        {c.merchantPromotion ? " · Google" : ""}
+                      </span>
                     </td>
                     <td className="py-2 pr-2">
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[st] ?? TONE.draft}`}>{st}</span>

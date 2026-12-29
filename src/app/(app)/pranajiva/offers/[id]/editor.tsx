@@ -12,6 +12,8 @@ import {
   type MarginResult,
   type SettingsInput,
 } from "../actions"
+import { audienceDraft, audienceRules, type AudienceDraft } from "@/lib/pranajiva/offer-audience"
+import { AudienceEditor, CodeResults, CodesPanel, MerchantCheck } from "./phase3"
 
 const input =
   "rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-400 focus:outline-none disabled:bg-slate-50"
@@ -101,6 +103,8 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
   const [shipping, setShipping] = useState(s0.estShippingPaise === null ? "" : String(s0.estShippingPaise / 100))
   const [budget, setBudget] = useState(toRupeeText(s0.discountBudgetPaise))
   const [seoIndexable, setSeoIndexable] = useState(s0.seoIndexable === true)
+  const [access, setAccess] = useState<"automatic" | "code">(s0.access === "code" ? "code" : "automatic")
+  const [merchantPromotion, setMerchantPromotion] = useState(s0.merchantPromotion === true)
 
   // Rules. Free-item campaigns save exactly the Phase 1 shape, so existing drafts read and save unchanged.
   const r0 = c.rules && typeof c.rules === "object" ? c.rules : {}
@@ -119,6 +123,7 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
     const cv = conds.find((x) => x?.type === "cart_value")
     return cv ? String(cv.minPaise / 100) : ""
   })
+  const [audience, setAudience] = useState<AudienceDraft>(() => audienceDraft(r0.audience))
   const [matching, setMatching] = useState<"higher_priced_first" | "lower_priced_first">(r0.matching === "lower_priced_first" ? "lower_priced_first" : "higher_priced_first")
   const w0 = r0.reward ?? { type: "free_items", items: [], choice: "all", per: "order", maxPerOrder: 1 }
   const [rewardType, setRewardType] = useState<RewardType>((Object.keys(REWARD_LABELS) as RewardType[]).includes(w0.type) ? w0.type : "free_items")
@@ -180,7 +185,9 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
     utmCampaign: utm.trim() || null,
     estShippingPaise: shipping.trim() === "" ? null : Math.round(Number(shipping) * 100),
     discountBudgetPaise: optPaise(budget),
-    seoIndexable,
+    seoIndexable: access === "code" ? false : seoIndexable,
+    access,
+    merchantPromotion,
   })
   const tierReward = (t: Tier) => {
     if (t.kind === "gift") return { type: "free_items", items: t.variantId ? [{ variantId: t.variantId, qty: Number(t.qty) }] : [], choice: "all", per: "order", maxPerOrder: 1 }
@@ -246,6 +253,7 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
     ],
     reward: reward(),
     ...(usesSets && matching !== "higher_priced_first" ? { matching } : {}),
+    ...(audienceRules(audience).length ? { audience: audienceRules(audience) } : {}),
   })
 
   const save = () =>
@@ -304,7 +312,7 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
               [
                 ["product", "Buys a product"],
                 ["bundle", "Buys a bundle (one from each slot)"],
-                ["none", "Minimum spend only"],
+                ["none", "No product needed (a minimum spend, or who it is for)"],
               ] as const
             ).map(([v, l]) => (
               <label key={v} className="flex items-center gap-1.5">
@@ -379,6 +387,17 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
           </p>
         </div>
       </section>
+
+      <AudienceEditor
+        value={audience}
+        onChange={setAudience}
+        access={access}
+        setAccess={setAccess}
+        products={pickers.products.map((p) => ({ id: p.handle, label: p.title }))}
+        pillars={pickers.pillars.map((p) => ({ id: p.id, label: p.name }))}
+        subgroups={pickers.subgroups.map((p) => ({ id: p.id, label: p.name }))}
+        disabled={ended}
+      />
 
       <section className={card}>
         <h2 className={h2}>What they get</h2>
@@ -600,10 +619,19 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
           </label>
         </div>
         <div className="mt-3 text-xs text-slate-700">
-          <Check label="Let search engines index its page (long-running public offers only)" v={seoIndexable} set={setSeoIndexable} disabled={ended} />
+          <Check label="Let search engines index its page (long-running public offers only)" v={access === "code" ? false : seoIndexable} set={setSeoIndexable} disabled={ended || access === "code"} />
           <p className="mt-0.5 pl-5 text-[11px] text-slate-400">
             Off: the page works for anyone with the link but stays out of search. Short, private or targeted offers should stay off.
+            {access === "code" ? " Code offers are never indexed." : ""}
           </p>
+        </div>
+        <div className="mt-3 text-xs text-slate-700">
+          <Check label="List on Google Shopping (Merchant Center promotions)" v={merchantPromotion} set={setMerchantPromotion} disabled={ended} />
+          <p className="mt-0.5 pl-5 text-[11px] text-slate-400">
+            Listed only while live and not used up, and only if Google can be told exactly what it gives: open to every shopper, an end date
+            within 183 days, and at most one shared code. Prices and product listings are not changed.
+          </p>
+          <MerchantCheck id={c.id} saved={c.settings.merchantPromotion === true} />
         </div>
       </section>
 
@@ -621,9 +649,13 @@ export function CampaignEditor({ c, pickers, canPublish, canOverride }: { c: Edi
 
       <Simulator id={c.id} variants={variantOptions} />
 
+      <CodesPanel id={c.id} savedAccess={c.settings.access === "code" ? "code" : "automatic"} ended={ended} />
+
       <Lifecycle c={c} canPublish={canPublish} canOverride={canOverride} />
 
       <Report id={c.id} />
+
+      <CodeResults id={c.id} />
     </div>
   )
 }
@@ -673,6 +705,8 @@ function Simulator({ id, variants }: { id: string; variants: Option[] }) {
   const [signedIn, setSignedIn] = useState(false)
   const [pay, setPay] = useState<"" | "cod" | "razorpay">("")
   const [delivery, setDelivery] = useState("")
+  const [code, setCode] = useState("")
+  const [customerId, setCustomerId] = useState("")
   const [out, setOut] = useState<any>(null)
   const [err, setErr] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -709,6 +743,12 @@ function Simulator({ id, variants }: { id: string; variants: Option[] }) {
         <label title="Blank = what the shop charges this cart today (free)">
           Delivery ₹ <input className={`${input} w-16 tabular-nums`} value={delivery} onChange={(e) => setDelivery(e.target.value)} placeholder="shop's" />
         </label>
+        <label title="Code offers: blank tests as if the shopper has one of its codes">
+          Code <input className={`${input} w-28 uppercase`} value={code} onChange={(e) => setCode(e.target.value)} placeholder="any" />
+        </label>
+        <label title="Test against a real customer's orders, referrals and samples (read only). Customer id from the Customers tab.">
+          As customer <input className={`${input} w-40`} value={customerId} onChange={(e) => setCustomerId(e.target.value)} placeholder="cus_…" />
+        </label>
         <button
           type="button"
           className={primary}
@@ -720,7 +760,9 @@ function Simulator({ id, variants }: { id: string; variants: Option[] }) {
                 lines.filter((l) => l.variantId).map((l) => ({ variantId: l.variantId, qty: Number(l.qty) || 0 })),
                 signedIn,
                 pay || null,
-                delivery.trim() === "" ? null : Math.round(Number(delivery) * 100)
+                delivery.trim() === "" ? null : Math.round(Number(delivery) * 100),
+                code.trim() || null,
+                customerId.trim() || null
               )
               setErr(r.error ?? null)
               setOut(r.data ?? null)
@@ -732,6 +774,14 @@ function Simulator({ id, variants }: { id: string; variants: Option[] }) {
       </div>
       {err && <p className="mt-2 text-[11px] text-rose-700">{err}</p>}
       {out?.problems?.length > 0 && <p className="mt-2 text-[11px] text-amber-800">Draft not valid: {out.problems.join(" ")}</p>}
+      {out?.codeNote && <p className="mt-2 text-[11px] text-slate-600">{out.codeNote}</p>}
+      {out?.customer && (
+        <p className="mt-1 text-[11px] text-slate-600">
+          That customer: {out.customer.paidOrders} paid order(s), {out.customer.pendingOrders} waiting for payment
+          {out.customer.referred ? ", joined through a referral" : ""}, {out.customer.paidFriends} referred friend(s) who bought,{" "}
+          {out.customer.samplesDelivered} sample(s) delivered.
+        </p>
+      )}
       {out?.evaluation && (
         <div className="mt-3 space-y-1 text-xs">
           {out.lines?.length > 0 && (

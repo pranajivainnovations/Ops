@@ -52,6 +52,8 @@ export interface IgCampaign {
   hideAfter: boolean
   linkUrl: string | null
   resourceName: string | null
+  /** Optional PranaJiva offer advertised in DMs through {offer}; checked again at every send. */
+  offerCampaignId: string | null
   oncePerPerson: boolean
   dailyDmCap: number
   priority: number
@@ -209,6 +211,7 @@ function mapCampaign(r: any): IgCampaign {
     hideAfter: "hide" in actions,
     linkUrl: r.link_url,
     resourceName: r.resource_name,
+    offerCampaignId: r.offer_campaign_id ?? null,
     oncePerPerson: r.once_per_person,
     dailyDmCap: r.daily_dm_cap,
     priority: r.priority,

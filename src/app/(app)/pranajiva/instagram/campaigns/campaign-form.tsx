@@ -69,10 +69,13 @@ export function CampaignForm({
   accountId,
   initial,
   media,
+  offers = [],
 }: {
   accountId: string
   initial: CampaignDraft
   media: IgMediaRow[]
+  /** PranaJiva offers that have not ended, for the optional {offer} link. */
+  offers?: { id: string; name: string; status: string }[]
 }) {
   const router = useRouter()
   const [d, setD] = useState<CampaignDraft>(initial)
@@ -123,6 +126,7 @@ export function CampaignForm({
         hideAfter: d.hideAfter,
         linkUrl: d.linkUrl ?? "",
         resourceName: d.resourceName ?? "",
+        offerCampaignId: d.offerCampaignId ?? null,
         oncePerPerson: anyComment ? true : d.oncePerPerson,
         dailyDmCap: d.dailyDmCap,
         priority: d.priority,
@@ -309,6 +313,23 @@ export function CampaignForm({
             <span className={label}>Resource name (used as {"{resource}"})</span>
             <input value={d.resourceName ?? ""} onChange={(e) => set("resourceName", e.target.value)} maxLength={160} className={box} />
           </label>
+          <label className="block sm:col-span-2">
+            <span className={label}>Offer (optional, used as {"{offer}"} in DMs)</span>
+            <select value={d.offerCampaignId ?? ""} onChange={(e) => set("offerCampaignId", e.target.value || null)} className={box}>
+              <option value="">No offer</option>
+              {offers.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name} ({o.status})
+                </option>
+              ))}
+            </select>
+            <span className={hint}>
+              Write everything about the offer (the discount, the code, the free gift) on the same line as {"{offer}"}, for example
+              “15% off your first order: {"{offer}"}”. It becomes the offer’s link when the DM is sent — and if the offer is not running then
+              (paused, ended, not started, used up or Offers switched off), that whole line is left out, so the DM never promises an offer
+              that has stopped. Saving is refused if offer wording sits on another line. Never in public replies.
+            </span>
+          </label>
         </div>
 
         {respond !== "reply" && (
@@ -319,7 +340,7 @@ export function CampaignForm({
             rows={6}
             max={10}
             maxLen={900}
-            help="{username} {link} {resource} are filled in. One version is picked at random per person."
+            help="{username} {link} {resource} {offer} are filled in. One version is picked at random per person."
           />
         )}
         {respond !== "dm" && (

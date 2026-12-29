@@ -137,6 +137,8 @@ export interface CampaignInput {
   hideAfter: boolean
   linkUrl: string
   resourceName: string
+  /** Optional PranaJiva offer; its link fills {offer} in DMs only while it runs. */
+  offerCampaignId: string | null
   oncePerPerson: boolean
   dailyDmCap: number
   priority: number

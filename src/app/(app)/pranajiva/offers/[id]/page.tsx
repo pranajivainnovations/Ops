@@ -29,6 +29,15 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           </Link>
         </p>
 
+        {c.access === "code" ? (
+          <section className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
+            <h2 className="text-sm font-semibold text-slate-900">Share links</h2>
+            <p className="mt-1 text-[11px] text-slate-500">
+              This offer works only with one of its codes. Each code has its own link (in “Codes &amp; links” below), which puts the code in
+              the visitor’s bag and opens the product. The offer is not listed on the website and its page is never indexed.
+            </p>
+          </section>
+        ) : (
         <section className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
           <h2 className="text-sm font-semibold text-slate-900">Share link</h2>
           <p className="mt-1 break-all font-mono text-[11px] text-slate-700">{link}</p>
@@ -38,6 +47,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             it says the offer has ended — a shared link never breaks.
           </p>
         </section>
+        )}
 
         <CampaignEditor
           c={{
@@ -70,6 +80,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               estShippingPaise: c.estShippingPaise,
               discountBudgetPaise: c.discountBudgetPaise,
               seoIndexable: c.seoIndexable,
+              access: c.access,
+              merchantPromotion: c.merchantPromotion,
             },
           }}
           pickers={pickers}

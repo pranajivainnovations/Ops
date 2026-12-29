@@ -35,6 +35,10 @@ export interface CampaignRow {
   estShippingPaise: number | null
   discountBudgetPaise: number | null
   seoIndexable: boolean
+  /** Phase 3: automatic, or only for carts holding one of its codes or links. */
+  access: "automatic" | "code"
+  /** Phase 3: listed in the Google Merchant Center promotions feed while it qualifies. */
+  merchantPromotion: boolean
   draftRules: unknown
   liveRules: unknown
   liveVersion: number | null
@@ -85,6 +89,9 @@ function toRow(r: any): CampaignRow {
     estShippingPaise: r.est_shipping_paise,
     discountBudgetPaise: r.discount_budget_paise === null || r.discount_budget_paise === undefined ? null : Number(r.discount_budget_paise),
     seoIndexable: r.seo_indexable === true,
+    /* Before the Phase 3 migration these columns are absent: every campaign reads as automatic, off Google. */
+    access: r.access === "code" ? "code" : "automatic",
+    merchantPromotion: r.merchant_promotion === true,
     draftRules: r.draft_rules,
     liveRules: r.live_rules ?? null,
     liveVersion: r.live_version === null || r.live_version === undefined ? null : Number(r.live_version),
@@ -213,4 +220,10 @@ export async function ubtanTemplate(): Promise<{ buy: string[]; gift: string | n
   if (!buy.length) notes.push("The Herbal Body Ubtan 100 g Jar no longer exists — pick the size under “Buys a product”.")
   if (!gift) notes.push("The Herbal Body Ubtan 250 g Refill no longer exists — pick it under “Free items”.")
   return { buy, gift, notes }
+}
+
+/** Offers an Instagram campaign may link to: every campaign that has not ended (and none before Offers exist). */
+export async function offersForInstagram(): Promise<{ id: string; name: string; status: string }[]> {
+  if (!(await offersReady())) return []
+  return (await listCampaigns()).filter((c) => c.status !== "ended").map((c) => ({ id: c.id, name: c.name, status: c.status }))
 }

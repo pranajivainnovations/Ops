@@ -56,6 +56,10 @@ export interface SettingsInput {
   discountBudgetPaise: number | null
   /** Whether its public page may be indexed. Off for short, private or targeted offers. */
   seoIndexable: boolean
+  /** automatic: every cart that qualifies. code: only carts holding one of its codes or links. */
+  access: "automatic" | "code"
+  /** Listed in the Google Merchant Center promotions feed while it qualifies. */
+  merchantPromotion: boolean
 }
 
 export async function createCampaignAction(ref: string, name: string): Promise<Result<{ id: string }>> {
@@ -127,9 +131,11 @@ export async function simulateAction(
   items: { variantId: string; qty: number }[],
   signedIn: boolean,
   paymentMethod: "cod" | "razorpay" | null,
-  deliveryPaise: number | null = null
+  deliveryPaise: number | null = null,
+  code: string | null = null,
+  customerId: string | null = null
 ): Promise<Result<any>> {
-  return call("simulate", { id, items, signedIn, paymentMethod, deliveryPaise })
+  return call("simulate", { id, items, signedIn, paymentMethod, deliveryPaise, code, customerId })
 }
 
 export async function publishAction(id: string, overrideNote: string, acknowledgeHighDiscount = false): Promise<Result<{ version: number }>> {
@@ -160,4 +166,105 @@ export async function saveOfferSettingsAction(warnPercent: number): Promise<Resu
   if (r.error) return r
   refresh()
   return { ok: `Saved. Discounts of ${warnPercent}% or more are flagged.`, data: r.data }
+}
+
+/* ── Phase 3: codes, links, reports and Google ─────────────────────────────────────────────────── */
+
+export interface OfferCode {
+  id: string
+  code: string
+  kind: "public" | "single_use" | "assigned"
+  customerId: string | null
+  customerName: string | null
+  maxUses: number | null
+  channel: string | null
+  label: string | null
+  batchId: string | null
+  startsAt: string | null
+  endsAt: string | null
+  disabledAt: string | null
+  createdBy: string
+  createdAt: string
+  orders: number
+  pending: number
+  discountPaise: number
+  link: string
+}
+
+export async function codesAction(id: string): Promise<Result<{ codes: OfferCode[] }>> {
+  return call<{ codes: OfferCode[] }>("codes", { id })
+}
+
+export interface NewCodesInput {
+  kind: "public" | "single_use" | "assigned"
+  code?: string | null
+  prefix?: string | null
+  count?: number | null
+  customerIds?: string[] | null
+  maxUses?: number | null
+  channel?: string | null
+  label?: string | null
+  startsAt?: string | null
+  endsAt?: string | null
+}
+
+export async function createCodesAction(id: string, input: NewCodesInput): Promise<Result<{ codes: { id: string; code: string; link: string }[] }>> {
+  const r = await call<{ codes: { id: string; code: string; link: string }[] }>("codes_create", { id, ...input })
+  if (r.error) return r
+  refresh(id)
+  const n = r.data?.codes.length ?? 0
+  return { ok: `${n} code${n === 1 ? "" : "s"} created. Nothing is sent to anyone.`, data: r.data }
+}
+
+export async function disableCodesAction(id: string, codeIds: string[], batchId: string | null = null): Promise<Result<{ disabled: number }>> {
+  const r = await call<{ disabled: number }>("codes_disable", { id, codeIds, batchId })
+  if (r.error) return r
+  refresh(id)
+  return { ok: `${r.data?.disabled ?? 0} switched off.`, data: r.data }
+}
+
+export interface CodeReportRow {
+  orders: number
+  newBuyers: number
+  returningBuyers: number
+  revenuePaise: number
+  discountPaise: number
+  offerCostPaise: number | null
+  costPerNewBuyerPaise: number | null
+  profitPaise: number | null
+}
+
+export async function codeReportAction(id: string): Promise<Result<{ total: CodeReportRow; byChannel: (CodeReportRow & { channel: string })[]; byCode: (CodeReportRow & { code: string; channel: string })[] }>> {
+  return call("code_report", { id })
+}
+
+export interface MerchantRow {
+  campaignId: string
+  name: string
+  status: string
+  listed: boolean
+  problems: string[]
+  promotion: Record<string, unknown> | null
+}
+
+export async function merchantAction(): Promise<Result<{ rows: MerchantRow[] }>> {
+  return call<{ rows: MerchantRow[] }>("merchant", {})
+}
+
+/**
+ * Who a personal code would go to: a Customers segment (the same definitions as the Customers tab,
+ * read only), PranaJiva customers only. Returns ids for code assignment, never contact details. By
+ * default only people who allowed PranaJiva marketing, since the codes are for manual outreach.
+ */
+export async function segmentForCodesAction(group: string, consentOnly: boolean): Promise<Result<{ total: number; withConsent: number; ids: string[]; label: string }>> {
+  const s = await getCurrentSession()
+  if (!s?.userId) return { error: "Sign in again." }
+  const { loadCustomers } = await import("@/lib/customers/data")
+  const { applyFilters, isSegment, segment, SEGMENTS } = await import("@/lib/customers/rules")
+  if (!isSegment(group)) return { error: "Choose a customer group." }
+  const list = segment(applyFilters(await loadCustomers(), { from: null, to: null, brand: "pranajiva" }), group, new Date())
+  const allowed = list.filter((c) => c.consent.pranajiva)
+  const chosen = consentOnly ? allowed : list
+  if (chosen.length > 500) return { error: `${chosen.length} people — make codes for at most 500 at a time. Choose a narrower group.` }
+  return { data: { total: list.length, withConsent: allowed.length, ids: chosen.map((c) => c.id), label: SEGMENTS[group].label } }
 }

@@ -42,6 +42,7 @@ export const CALENDAR_DEFAULTS: CampaignDraft = {
   hideAfter: false,
   linkUrl: "https://pranajiva.in/downloads/ritucharya-2027.pdf?utm_source=instagram&utm_medium=dm&utm_campaign=aahar-calendar-2027",
   resourceName: "PranaJiva 2027 Aahar Calendar",
+  offerCampaignId: null,
   oncePerPerson: true,
   dailyDmCap: 500,
   priority: 100,
@@ -58,4 +59,5 @@ export const BLANK: CampaignDraft = {
   lateTemplates: [],
   linkUrl: "",
   resourceName: "",
+  offerCampaignId: null,
 }

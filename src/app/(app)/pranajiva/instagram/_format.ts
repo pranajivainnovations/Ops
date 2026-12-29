@@ -94,6 +94,7 @@ export const STEP_LABEL: Record<string, string> = {
   comment_received: "Comment received",
   campaign_matched: "Matched",
   action_skipped: "Skipped",
+  offer_left_out: "Offer line left out (offer not running)",
   queued_dm: "DM queued",
   queued_reply: "Reply queued",
   queued_hide: "Hide queued",
