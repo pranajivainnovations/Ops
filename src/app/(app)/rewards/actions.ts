@@ -123,14 +123,24 @@ export async function saveRewardConfig(
       params.prepaid_only = formData.get("prepaid_only") === "on"
     }
   } else if (mechanic === "referral") {
+    /**
+     * Every referral setting the card shows. This branch used to carry four of them, so the address,
+     * monthly and annual limits on the card were dropped on save — the same invisible failure the
+     * welcome bonus had. A blank optional field is left out, which the backend reads as "no limit".
+     * The reward is a fixed amount or a rate with a cap; the backend refuses both, or neither when on.
+     */
+    const paise = ["reward_fixed_paise", "per_order_cap_paise", "min_order_paise", "monthly_cap_paise", "annual_cap_paise"]
+    const counts = ["window_orders", "hold_days", "expiry_days", "max_per_address", "address_warn_at"]
     const rate = bpsFrom(formData, "rate_bps")
-    const cap = paiseFrom(formData, "per_order_cap_paise")
-    const window = intFrom(formData, "window_orders")
-    const hold = intFrom(formData, "hold_days")
     if (rate !== null) params.rate_bps = rate
-    if (cap !== null) params.per_order_cap_paise = cap
-    if (window !== null) params.window_orders = window
-    if (hold !== null) params.hold_days = hold
+    for (const key of paise) {
+      const v = paiseFrom(formData, key)
+      if (v !== null) params[key] = v
+    }
+    for (const key of counts) {
+      const v = intFrom(formData, key)
+      if (v !== null) params[key] = v
+    }
   } else if (mechanic === "studio") {
     /* No free_anonymous: generation requires a login, so there is no signed-out allowance to set. */
     const signedIn = intFrom(formData, "free_signed_in")
